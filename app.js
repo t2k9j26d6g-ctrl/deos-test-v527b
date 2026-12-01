@@ -1,4 +1,4 @@
-const DEOS_VERSION = window.DeosTest ? "V5.30-D27.3-TEST" : "V5.30-D27.3-PROD";
+const DEOS_VERSION = window.DeosTest ? "V5.30-D28-TEST" : "V5.30-D27.3-PROD";
 // Notes N2 TEST — boîte d’entrée opérationnelle : Notes à traiter dans le Cockpit.
 
 // -- V5.23C : feedback visuel commun pour les actions asynchrones ----------------
@@ -2470,9 +2470,9 @@ function setView(view) {
   currentView = view;
   if (view !== "graph" && !graphNavigationLock) graphReturnContext = null;
   document.querySelectorAll(".nav").forEach(btn => btn.classList.toggle("active", btn.dataset.view === view));
-  const titles = { directionCommitments: "Engagements Direction", mailPilot: "Messagerie / Pilotage", cockpit: "Cockpit décisionnel", graph: "Vue graphique", folders: "Dossiers", performance: "Performance", priorities: "Priorités V5", actionPlans: "Plans d'action", actions: "Actions", managers: "Managers V5", projects: "Projets V5", decisions: "Décisions V5", journal: "Journal", documents: "Documents", links: "Liens utiles", activity: "Agenda / Réunions", settings: "Paramètres" };
+  const titles = { codirJarvis: "CODIR & Jarvis", directionCommitments: "Engagements Direction", mailPilot: "Messagerie / Pilotage", cockpit: "Cockpit décisionnel", graph: "Vue graphique", folders: "Dossiers", performance: "Performance", priorities: "Priorités V5", actionPlans: "Plans d'action", actions: "Actions", managers: "Managers V5", projects: "Projets V5", decisions: "Décisions V5", journal: "Journal", documents: "Documents", links: "Liens utiles", activity: "Agenda / Réunions", settings: "Paramètres" };
   document.getElementById("viewTitle").textContent = titles[view] || identity.appName;
-  const views = { directionCommitments: renderDirectionCommitments, mailPilot: renderMailPilot, cockpit: renderCockpit, graph: renderGraph, folders: renderFolders, performance: renderPerformance, priorities: renderPriorities, actionPlans: renderActionPlans, actions: renderActions, managers: renderManagers, projects: renderProjects, decisions: renderDecisions, journal: renderJournal, documents: renderDocuments, links: renderLinks, activity: renderActivity, settings: renderSettings };
+  const views = { codirJarvis: () => window.DeosJarvis?.render(), directionCommitments: renderDirectionCommitments, mailPilot: renderMailPilot, cockpit: renderCockpit, graph: renderGraph, folders: renderFolders, performance: renderPerformance, priorities: renderPriorities, actionPlans: renderActionPlans, actions: renderActions, managers: renderManagers, projects: renderProjects, decisions: renderDecisions, journal: renderJournal, documents: renderDocuments, links: renderLinks, activity: renderActivity, settings: renderSettings };
   if (views[view]) views[view]();
 }
 
@@ -30566,4 +30566,30 @@ function prepareMailBriefTracking(index) {
   document.getElementById('mailPilotForm').open=true;
   for(const [id,value] of Object.entries({mpTarget:'',mpTitle:item.title,mpCategory:item.category,mpOwner:item.owner,mpDue:item.due,mpUrl:item.url}))document.getElementById(id).value=value || '';
   document.getElementById('mpTitle').focus();
+}
+
+
+/* D28 TEST — adapter for the CODIR/Jarvis module. All writes are atomic in the
+   isolated TEST snapshot; no shared remote API or PROD storage is written. */
+if (window.DeosTest) {
+  const jarvisEntities = ["agenda", "meetingPreparations", "decisions", "actions", "documents", "projects", "folders", "managers"];
+  window.DeosCodirBridge = Object.freeze({
+    read: () => JSON.parse(JSON.stringify(Object.fromEntries([...jarvisEntities.map(name => [name, state[name] || []]), ["externalCalendarEvents", state.externalCalendarEvents || []]]))),
+    async commit(changes) {
+      if (!window.DeosTest.ready()) throw Error("La copie TEST n’est pas encore prête.");
+      const entries = Object.entries(changes);
+      if (!entries.length || entries.some(([name, value]) => !jarvisEntities.includes(name) || !Array.isArray(value))) throw Error("Collection CODIR non autorisée.");
+      const normalized = Object.fromEntries(entries.map(([name, value]) => [name, normalizeCollection(name, value)]));
+      await window.DeosTest.saveCollections(Object.fromEntries(Object.entries(normalized).map(([name,value]) => [DEOS_STORAGE_KEYS[name], JSON.stringify(value)])));
+      for (const [name, value] of Object.entries(normalized)) state[name] = value;
+    },
+    open(type, id) {
+      if (!id) throw Error("Élément introuvable.");
+      if (type === "decisions") return openDecision(id);
+      if (type === "actions") return openAction(id);
+      if (type === "documents") { setView("documents"); return editDocument(id); }
+      if (type === "agenda") { setView("activity"); return openAgendaModal(id); }
+      throw Error("Type d’élément inconnu.");
+    }
+  });
 }
