@@ -1,4 +1,4 @@
-const DEOS_VERSION = window.DeosTest ? "V5.30-D28-TEST" : "V5.30-D27.3-PROD";
+const DEOS_VERSION = window.DeosTest ? "V5.30-D28.1-TEST" : "V5.30-D27.3-PROD";
 // Notes N2 TEST — boîte d’entrée opérationnelle : Notes à traiter dans le Cockpit.
 
 // -- V5.23C : feedback visuel commun pour les actions asynchrones ----------------
@@ -5242,6 +5242,7 @@ function renderCockpit() {
   const identityLine = `${identity.siteName || identityDefaults.siteName} · ${identityName()} · ${today()} · S${week}`;
 
   appHtml(`
+    <div id="medReminder">${window.DeosMed?.html() || ""}</div>
     <div class="card hero cockpit-header-card">
       <div class="cockpit-header-main">
         <div>
@@ -30593,3 +30594,5 @@ if (window.DeosTest) {
     }
   });
 }
+
+if(window.DeosTest && window.DeosMed && window.DeosCodirBridge) window.DeosMed.install({...window.DeosCodirBridge,sync:()=>googleLastSyncAt});

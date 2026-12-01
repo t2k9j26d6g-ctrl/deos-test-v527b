@@ -8,13 +8,13 @@ async function main(){
  for(const [k,v] of Object.entries(source))w.localStorage.setItem('deos_'+k,JSON.stringify(v));
  const original=w.localStorage.getItem('deos_projects');
  w.eval(fs.readFileSync('tools/codir-test-runtime.js','utf8'));await w.DeosTest.loaded;
- for(const f of ['tools/codir-project-assignments.js','tools/codir-transform.js','tools/direction-plan.js','tools/direction-release.js','supabase-client.js','remote-adapter.js','tools/codir-jarvis-core.js','tools/codir-jarvis.js','app.js'])w.eval(fs.readFileSync(f,'utf8'));
+ for(const f of ['tools/codir-project-assignments.js','tools/codir-transform.js','tools/direction-plan.js','tools/direction-release.js','supabase-client.js','remote-adapter.js','tools/codir-jarvis-core.js','tools/comdir-med.js','tools/codir-jarvis.js','app.js'])w.eval(fs.readFileSync(f,'utf8'));
  const until=async(test)=>{const end=Date.now()+10000;while(!test()&&Date.now()<end)await new Promise(r=>setTimeout(r,20));assert(test(),'Timeout: '+w.document.getElementById('jNotice')?.textContent+' / '+w.document.getElementById('deosStartupStatus')?.textContent);};
  const click=(action)=>{const el=w.document.querySelector('[data-jarvis="'+action+'"]');assert(el,action);el.click();};
  const fill=(id,value)=>{const el=w.document.getElementById(id);assert(el,id);el.value=value;};
  const page=()=>w.document.querySelector('#app').textContent;
  try{
-  await until(()=>w.DeosTest.ready());await new Promise(r=>setTimeout(r,1000));w.setView('codirJarvis');assert(page().includes('CODIR & Jarvis'));assert(page().includes('pas activées'));
+  await until(()=>w.DeosTest.ready());await new Promise(r=>setTimeout(r,1000));w.setView('cockpit');assert(w.document.querySelector('#medReminder').textContent.includes('COMDIR MED'));w.setView('codirJarvis');assert(page().includes('CODIR & Jarvis'));assert(page().includes('pas activées'));
   fill('jDate','2026-12-03');fill('jCustom','<script>alert(1)</script> Besoin à arbitrer');click('create');await until(()=>page().includes('Préparation enregistrée'));
   const snap=w.DeosCodirBridge.read();assert.equal(snap.meetingPreparations.filter(p=>p.kind==='codir-jarvis').length,1);assert.equal(snap.agenda.filter(a=>a.type==='CODIR').length,1);assert(!w.document.querySelector('.j-workspace script'));
   click('follow');fill('jNotes','Action : Préparer le pilote');click('preview');click('integrate');await until(()=>page().includes('Valide les éléments'));assert.equal(w.DeosCodirBridge.read().actions.length,snap.actions.length);

@@ -19,7 +19,7 @@
     if(tab==='arbitrate')html=arbitrationHtml(d);
     if(tab==='follow')html=followHtml(d,sessions);
     if(tab==='brief')html=briefHtml(o);
-    g.document.getElementById('app').innerHTML=`<div class="j-workspace">${top}${html}</div>`;
+    g.document.getElementById('app').innerHTML=`<div class="j-workspace">${top}<div id="medReminder">${g.DeosMed?.html()||''}</div>${html}</div>`;
     if(tab==='arbitrate'&&arbitration){const row=d.decisions.find(x=>x.id===arbitration);if(row){for(const id of ['title','problem','owner','reviewDate']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row[id]||'';}for(const id of ['facts','sources','hypotheses','options','impacts','risks','chosen']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row.jarvisArbitration?.[id]||'';}g.document.getElementById('ja-folder').value=row.linkedFolders?.[0]||'';g.document.getElementById('ja-project').value=row.linkedProjects?.[0]||'';}}
   }
   function sessionSelect(sessions){return `<label>Réunion<select id="jSession" data-j-change="session">${sessions.map(s=>`<option value="${esc(s.id)}" ${s.id===selected?'selected':''}>${esc(C.title(data().agenda.find(a=>a.id===s.agendaId)||{}))} — ${esc(data().agenda.find(a=>a.id===s.agendaId)?.date||'')}</option>`).join('')}</select></label>`;}

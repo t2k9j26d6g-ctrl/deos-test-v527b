@@ -43,3 +43,9 @@ Cette livraison réalise le circuit **dossier → arbitrage → réunion → dé
 `npm ci --ignore-scripts && npm test`
 
 Les tests existants de migration, démarrage, conservation des archives et isolation sont conservés. Les tests Jarvis couvrent les calculs de briefing, dates impossibles, validation humaine, absence d’invention, références réciproques, sauvegarde native, absence de doublons et absence de mutation de la source en cas d’erreur. Le parcours de création d’une réunion, extraction structurée, intégration et ouverture du compte rendu a également été parcouru dans un navigateur sur des données de test.
+
+## D28.1 — Rappel COMDIR MED dans DEOS ouvert
+
+Le cockpit et l’espace CODIR & Jarvis affichent le prochain COMDIR MED de l’agenda chargé. La veille à 10 h Europe/Paris, le rappel devient « À remplir » et reste présent après la réunion jusqu’au clic « Tableau rempli · marquer comme traité ». Vérification toutes les 30 secondes et au retour dans l’application. Aucun service d’arrière-plan, tâche ChatGPT, notification système ou écriture dans Google Sheets.
+
+La carte donne le lien régional, les bornes de la semaine ISO S-1 et les instances sociales repérées dans l’agenda (programmation seule, sans déduire leur tenue ou leurs conclusions). L’IPO bench reste explicitement à compléter ; aucun accès Gmail n’est ajouté. Le traitement est enregistré dans meetingPreparations et les sauvegardes TEST existantes. Un report de date/heure déclenche un nouveau rappel. Une annulation ou suppression n’est prise en compte qu’après actualisation des données d’agenda. La dernière synchronisation connue est affichée ; ce module ne crée pas une nouvelle connexion Google.
