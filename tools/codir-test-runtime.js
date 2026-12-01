@@ -6,7 +6,7 @@
   const original={};
   for(let i=0;i<native.length;i++){const k=native.key(i);if(k&&k.startsWith('deos_')&&!k.startsWith('deos_codir_test_'))original[k]=native.getItem(k);}
   const clone=x=>JSON.parse(JSON.stringify(x));
-  let record={ready:false,values:{}},db=null,scheduled=false,persistence=Promise.resolve();
+  let record={ready:false,values:{}},db=null,scheduled=false,atomicWriting=false,persistence=Promise.resolve();
   function storageError(error){
     console.error('[DEOS TEST storage]',error);
     let node=g.document?.getElementById('deosStartupStatus');
@@ -23,6 +23,7 @@
   }
   function enqueue(entries){const operation=persistence.catch(()=>{}).then(()=>transaction(entries));persistence=operation;return operation;}
   function schedule(){
+    if(atomicWriting){scheduled=true;return;}
     if(scheduled)return;scheduled=true;
     Promise.resolve().then(()=>{scheduled=false;enqueue([[key,clone(record)]]).catch(storageError);});
   }
@@ -70,6 +71,27 @@
   g.fetch=function(input,options){if(!requestAllowed(input,options))return Promise.reject(Error('TEST isolé : écriture dans la base partagée bloquée.'));return fetchOriginal(input,options);};
   g.DeosTest=Object.freeze({
     storage,loaded,requestAllowed,originalJson,ready:()=>Boolean(record.ready),record:()=>clone(record),flush:async()=>{await Promise.resolve();await persistence;},
+    async saveCollections(values){
+      await loaded;
+      if(!record.ready)throw Error('Copie TEST non prête.');
+      const allowed=new Set(['deos_agenda','deos_meetingPreparations','deos_decisions','deos_actions','deos_documents','deos_projects','deos_folders','deos_managers']);
+      for(const [k,v] of Object.entries(values)){if(!allowed.has(k)||typeof v!=='string'||!Array.isArray(JSON.parse(v)))throw Error('Collection TEST non autorisée.');}
+      await Promise.resolve();
+      await persistence.catch(()=>{});
+      const before=clone(record);
+      atomicWriting=true;
+      record={...record,values:{...record.values,...values}};
+      try{await enqueue([[key,clone(record)]]);}
+      catch(error){
+        for(const [k,v] of Object.entries(values))if(record.values[k]===v){
+          if(Object.prototype.hasOwnProperty.call(before.values,k))record.values[k]=before.values[k];else delete record.values[k];
+        }
+        throw error;
+      }finally{
+        atomicWriting=false;
+        if(scheduled){scheduled=false;schedule();}
+      }
+    },
     async commit(source,migrated,keys){
       await loaded;
       const values={...record.values};

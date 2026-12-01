@@ -1,0 +1,45 @@
+# DEOS–Jarvis : première livraison D28 TEST
+
+## Utilisation
+
+Ouvrir **CODIR & Jarvis** dans la barre latérale de DEOS TEST.
+
+1. **Préparer le CODIR** : choisir les décisions à prendre, actions en retard ou projets rouges, ajouter si besoin un sujet libre, renseigner la date et créer la préparation. La réunion est enregistrée dans l’Agenda existant ; son dossier peut être téléchargé au format texte.
+2. **Arbitrages** : renseigner la question, les faits et sources, les hypothèses, les options et effets attendus. Rattacher le sujet à un dossier et à un projet. Examiner les questions proposées sous les angles exploitation, finance, RH/prévention, qualité et contradiction. Enregistrer la préparation ne prend aucune décision. La validation explicite enregistre le choix dans la rubrique Décisions.
+3. **Notes et décisions** : conserver les notes, puis utiliser une ligne par décision ou action. Les notes libres restent dans le compte rendu. Prévisualiser, vérifier et cocher la validation avant intégration. Le compte rendu reste un brouillon modifiable dans Documents.
+4. **Brief Jarvis** : lire les retards, décisions à arbitrer et rendez-vous présents dans DEOS. Une lecture vocale française est proposée uniquement si le navigateur la prend en charge et sur clic de l’utilisateur.
+
+### Format des notes
+
+```text
+Décision : [titre] | Responsable : [nom] | Revoir le : AAAA-MM-JJ
+Action : [travail] | Responsable : [nom] | Échéance : AAAA-MM-JJ | Décision : [titre exact facultatif]
+```
+
+Les champs non convenus peuvent être omis : ils restent vides et sont signalés à la prévisualisation. Aucune personne ni échéance n’est déduite. Si une décision sélectionnée à l’ordre du jour porte exactement le titre saisi, sa fiche est mise à jour plutôt que dupliquée. Les actions peuvent lui être reliées explicitement. Les liens sont également inscrits dans les dossiers et projets concernés.
+
+## Périmètre et conservation
+
+- Ajout dans le dépôt TEST uniquement. Aucun changement dans le dépôt PROD.
+- Collections existantes : agenda, meetingPreparations, decisions, actions, documents, projets et dossiers. Pas de base parallèle Jarvis.
+- Les écritures du parcours sont atomiques dans la copie IndexedDB TEST. L’état applicatif ne change qu’après confirmation de l’enregistrement.
+- La sauvegarde DEOS reprend les réunions, arbitrages, décisions et actions.
+- Comme la version TEST précédente, cette copie reste propre au navigateur. Les nouvelles saisies TEST ne sont pas synchronisées entre appareils.
+- Les dates sont validées, les lignes ambiguës restent signalées, les titres de décisions en double sont refusés et une réunion déjà intégrée ne peut pas être intégrée une seconde fois.
+
+## État du projet complet
+
+Cette livraison réalise le circuit **dossier → arbitrage → réunion → décision → actions → suivi**, avec préparation guidée et briefing déterministe. Elle ne contient pas encore d’analyse générative, de compréhension libre des notes, de lecture Gmail, de micro ou d’écoute permanente. La lecture vocale dépend du navigateur et n’est pas garantie sur chaque appareil.
+
+### Suite prévue
+
+1. Connexion IA côté serveur, sans clé secrète dans le navigateur : analyse contradictoire sourcée, synthèse et propositions à valider.
+2. Alimentation contrôlée à partir des sources autorisées et du briefing existant, avec dates de mise à jour et indication des accès manquants.
+3. Commande au micro selon le support du navigateur ; étude séparée du déclenchement permanent sur iPhone.
+4. Synchronisation des nouveaux parcours avant tout passage en PROD, puis validation sur PC et iPad.
+
+## Validation
+
+`npm ci --ignore-scripts && npm test`
+
+Les tests existants de migration, démarrage, conservation des archives et isolation sont conservés. Les tests Jarvis couvrent les calculs de briefing, dates impossibles, validation humaine, absence d’invention, références réciproques, sauvegarde native, absence de doublons et absence de mutation de la source en cas d’erreur. Le parcours de création d’une réunion, extraction structurée, intégration et ouverture du compte rendu a également été parcouru dans un navigateur sur des données de test.
