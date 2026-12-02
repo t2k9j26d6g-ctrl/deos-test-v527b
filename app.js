@@ -1,4 +1,4 @@
-const DEOS_VERSION = window.DeosTest ? "V5.30-D28.1-TEST" : "V5.30-D27.3-PROD";
+const DEOS_VERSION = window.DeosTest ? "V5.30-D28.2-TEST" : "V5.30-D27.3-PROD";
 // Notes N2 TEST — boîte d’entrée opérationnelle : Notes à traiter dans le Cockpit.
 
 // -- V5.23C : feedback visuel commun pour les actions asynchrones ----------------
@@ -2468,6 +2468,9 @@ async function init() {
 
 function setView(view) {
   currentView = view;
+  // Jarvis permits consultation while TEST initialization is pending. Writes
+  // remain guarded by DeosCodirBridge.commit; other views keep the startup lock.
+  if(window.DeosTest)document.getElementById("app").inert=!window.DeosTest.ready() && view!=="codirJarvis";
   if (view !== "graph" && !graphNavigationLock) graphReturnContext = null;
   document.querySelectorAll(".nav").forEach(btn => btn.classList.toggle("active", btn.dataset.view === view));
   const titles = { codirJarvis: "CODIR & Jarvis", directionCommitments: "Engagements Direction", mailPilot: "Messagerie / Pilotage", cockpit: "Cockpit décisionnel", graph: "Vue graphique", folders: "Dossiers", performance: "Performance", priorities: "Priorités V5", actionPlans: "Plans d'action", actions: "Actions", managers: "Managers V5", projects: "Projets V5", decisions: "Décisions V5", journal: "Journal", documents: "Documents", links: "Liens utiles", activity: "Agenda / Réunions", settings: "Paramètres" };
@@ -30575,6 +30578,11 @@ function prepareMailBriefTracking(index) {
 if (window.DeosTest) {
   const jarvisEntities = ["agenda", "meetingPreparations", "decisions", "actions", "documents", "projects", "folders", "managers"];
   window.DeosCodirBridge = Object.freeze({
+    isReady: () => window.DeosTest.ready(),
+    async prepareCopy() {
+      await prepareCodirTestCopy({localOnly:false});
+      if(!window.DeosTest.ready())throw Error("Connecte-toi à DEOS avec le bouton de compte, puis relance la préparation. La copie TEST n’est pas encore prête.");
+    },
     read: () => JSON.parse(JSON.stringify(Object.fromEntries([...jarvisEntities.map(name => [name, state[name] || []]), ["externalCalendarEvents", state.externalCalendarEvents || []]]))),
     async commit(changes) {
       if (!window.DeosTest.ready()) throw Error("La copie TEST n’est pas encore prête.");

@@ -55,3 +55,11 @@ La carte donne le lien régional, les bornes de la semaine ISO S-1 et les instan
 La carte COMDIR privilégie la prochaine réunion et conserve les rappels passés dans un historique replié, du plus récent au plus ancien. Les dates sont lisibles en français, les données sociales et l’IPO sont séparées en deux panneaux. Aucun rappel ancien n’est supprimé ou marqué traité automatiquement.
 
 Les commandes Jarvis sont liées directement aux boutons après chaque rendu, y compris les boutons créés dans la prévisualisation des notes. Elles ne dépendent plus de la propagation des clics jusqu’au document. Le test d’interface inclut désormais un conteneur qui arrête cette propagation et vérifie le parcours complet, la validation obligatoire et l’enregistrement des liens. Le traitement COMDIR intercepte le clic avant les gestionnaires de conteneur.
+
+## D28.2 — Copie TEST non préparée et navigation Jarvis
+
+Cause reproduite : le démarrage laisse volontairement `#app` en `inert` lorsque la copie isolée n’est pas encore prête (appareil sans cache source, import non réalisé ou non terminé). Les boutons dessinés dans cette zone ne reçoivent aucun clic. Les tests précédents amorçaient une source complète et passaient à côté du cas.
+
+Jarvis est désormais consultable dans ce cas, avec un bandeau explicite de lecture seule. Les commandes d’écriture et le traitement des rappels sont désactivés ; le pont de sauvegarde refuse toujours les écritures si `DeosTest.ready()` est faux. Une commande permet de relancer la préparation de la source avec la connexion DEOS existante ; sans connexion/source exploitable, elle affiche l’information manquante sans fabriquer une copie vide. Les autres vues conservent le verrou de démarrage tant que la copie n’est pas prête. Une copie prête conserve le parcours d’enregistrement existant.
+
+Le test `jarvis-pending.test.cjs` démarre l’application sans source, reproduit le verrou, vérifie les quatre onglets, les boutons d’écriture désactivés, le verrou des autres vues et le refus de créer une fausse copie vide. Le diagnostic optionnel `?jarvisDiagnostic=1` ne fonctionne qu’en TEST et n’enregistre/transmet aucune donnée ; il permet de voir les cibles de clic et erreurs JavaScript.

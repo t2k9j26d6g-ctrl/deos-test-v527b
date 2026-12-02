@@ -7,11 +7,14 @@
   const data=()=>bridge().read();
   const v=id=>g.document.getElementById(id)?.value.trim()||'';
   const opts=(rows,empty='Aucun')=>`<option value="">${empty}</option>`+rows.filter(x=>!x.archived).map(x=>`<option value="${esc(x.id)}">${esc(C.title(x))}</option>`).join('');
-  const button=(act,label,extra='')=>`<button type="button" class="secondary" data-jarvis="${act}" onclick="DeosJarvis.command(this)" ${extra}>${label}</button>`;
+  const writeCommands=new Set(['create','save-arbitration','decide','save-notes','integrate']);
+  const button=(act,label,extra='')=>`<button type="button" class="secondary" ${writeCommands.has(act)&&bridge()?.isReady?.()===false?'disabled title="La copie TEST doit être préparée avant enregistrement."':''} data-jarvis="${act}" onclick="DeosJarvis.command(this)" ${extra}>${label}</button>`;
   function notice(message,error=false){const n=g.document.getElementById('jNotice');if(n){n.textContent=message;n.className=error?'j-notice error':'j-notice';n.scrollIntoView?.({block:'nearest'});}}
   function render(){
     g.DeosJarvisDiagnostic?.("rendu "+tab);
     if(!bridge())return;
+    // Only this view is readable before preparation; the bridge still refuses writes.
+    g.document.getElementById('app').inert=false;
     const d=data(),o=C.overview(d),sessions=d.meetingPreparations.filter(x=>x.kind==='codir-jarvis');
     if(!sessions.some(x=>x.id===selected))selected=sessions[0]?.id||'';
     const top=`<section class="card j-intro"><div><h2>CODIR & Jarvis</h2><p>Préparer les arbitrages, décider et suivre les engagements dans DEOS.</p></div><p class="muted">Version TEST · préparation à partir des données chargées dans DEOS. L’analyse par IA et les connexions Gmail ne sont pas activées dans ce module.</p></section><nav class="j-tabs" aria-label="Étapes du CODIR">${[['prepare','Préparer le CODIR'],['arbitrate','Arbitrages'],['follow','Notes et décisions'],['brief','Brief Jarvis']].map(([key,label])=>`<button type="button" data-jarvis="tab" onclick="DeosJarvis.selectTab('${key}')" data-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav><p id="jNotice" role="status" aria-live="polite"></p>`;
@@ -20,7 +23,7 @@
     if(tab==='arbitrate')html=arbitrationHtml(d);
     if(tab==='follow')html=followHtml(d,sessions);
     if(tab==='brief')html=briefHtml(o);
-    g.document.getElementById('app').innerHTML=`<div class="j-workspace">${top}<div id="medReminder">${g.DeosMed?.html()||''}</div>${html}</div>`;
+    g.document.getElementById('app').innerHTML=`<div class="j-workspace">${top}${bridge().isReady?.()===false?`<section class="card j-readonly" role="status"><h3>Copie TEST en attente de préparation</h3><p>Tu peux consulter les onglets et le briefing. Les enregistrements sont désactivés pour protéger les données.</p><p>Connecte-toi à ton compte DEOS, puis prépare la copie de travail. Aucune copie vide ne sera créée à la place de tes données.</p>${button('prepare-copy','Préparer ma copie TEST')}</section>`:''}<div id="medReminder">${g.DeosMed?.html()||''}</div>${html}</div>`;
     bindControls();
     if(tab==='arbitrate'&&arbitration){const row=d.decisions.find(x=>x.id===arbitration);if(row){for(const id of ['title','problem','owner','reviewDate']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row[id]||'';}for(const id of ['facts','sources','hypotheses','options','impacts','risks','chosen']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row.jarvisArbitration?.[id]||'';}g.document.getElementById('ja-folder').value=row.linkedFolders?.[0]||'';g.document.getElementById('ja-project').value=row.linkedProjects?.[0]||'';}}
   }
@@ -71,14 +74,14 @@
     const result=C.applyNotes(data(),selected,preview.notes);const names=['agenda','meetingPreparations','decisions','actions','documents','projects','folders'];await commit(Object.fromEntries(names.map(n=>[n,result.data[n]])));preview=null;render();notice('Compte rendu brouillon, décisions et actions enregistrés avec leurs liens.');
   }
   function exportDossier(){const d=data(),s=d.meetingPreparations.find(x=>x.id===selected);if(!s)throw Error('Choisis une réunion.');const blob=new Blob([C.dossier(d,s)],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=g.document.createElement('a');a.href=url;a.download='Dossier_CODIR_'+(d.agenda.find(x=>x.id===s.agendaId)?.date||C.localDate())+'.txt';a.click();g.setTimeout(()=>URL.revokeObjectURL(url),2000);}
-  const handlers={create,'save-arbitration':()=>saveArbitration(),'decide':()=>saveArbitration(true),'save-notes':saveNotes,preview:previewNotes,integrate,export:exportDossier,refresh:render,
+  const handlers={'prepare-copy':async()=>{await bridge().prepareCopy();render();notice('Copie TEST prête. Les enregistrements sont disponibles.');},create,'save-arbitration':()=>saveArbitration(),'decide':()=>saveArbitration(true),'save-notes':saveNotes,preview:previewNotes,integrate,export:exportDossier,refresh:render,
     prepare:()=>{tab='prepare';render();},follow:()=>{tab='follow';render();},
     speak:()=>{if(!g.speechSynthesis||!g.SpeechSynthesisUtterance)throw Error('Lecture vocale indisponible.');g.speechSynthesis.cancel();const u=new g.SpeechSynthesisUtterance(C.overview(data()).briefing);u.lang='fr-FR';u.onerror=()=>notice('La lecture vocale a été interrompue.',true);g.speechSynthesis.speak(u);},stop:()=>g.speechSynthesis?.cancel(),
     'open-meeting':()=>bridge().open('agenda',data().meetingPreparations.find(x=>x.id===selected)?.agendaId),'open-arbitration':()=>bridge().open('decisions',arbitration),'open-report':()=>bridge().open('documents',data().meetingPreparations.find(x=>x.id===selected)?.finalReportId)};
   function selectTab(key){g.DeosJarvisDiagnostic?.("onglet "+key);if(!['prepare','arbitrate','follow','brief'].includes(key))return;tab=key;preview=null;render();}
   async function handleClick(el){
     g.DeosJarvisDiagnostic?.("commande "+el?.dataset?.jarvis+" occupé="+busy);
-    if(!el||busy)return;const act=el.dataset.jarvis;el.disabled=true;
+    if(!el||busy||el.disabled)return;const act=el.dataset.jarvis;if(writeCommands.has(act)&&bridge()?.isReady?.()===false){notice('La copie TEST doit être préparée avant enregistrement.',true);return;}el.disabled=true;
     try{if(act==='tab'){tab=el.dataset.tab;preview=null;render();}else if(act==='open-action'||act==='open-decision')bridge().open(act==='open-action'?'actions':'decisions',el.dataset.id);else await handlers[act]?.();}
     catch(e){notice(e.message||String(e),true);}finally{if(el.isConnected)el.disabled=false;}
   }
