@@ -10,6 +10,7 @@
   const button=(act,label,extra='')=>`<button type="button" class="secondary" data-jarvis="${act}" onclick="DeosJarvis.command(this)" ${extra}>${label}</button>`;
   function notice(message,error=false){const n=g.document.getElementById('jNotice');if(n){n.textContent=message;n.className=error?'j-notice error':'j-notice';n.scrollIntoView?.({block:'nearest'});}}
   function render(){
+    g.DeosJarvisDiagnostic?.("rendu "+tab);
     if(!bridge())return;
     const d=data(),o=C.overview(d),sessions=d.meetingPreparations.filter(x=>x.kind==='codir-jarvis');
     if(!sessions.some(x=>x.id===selected))selected=sessions[0]?.id||'';
@@ -74,8 +75,9 @@
     prepare:()=>{tab='prepare';render();},follow:()=>{tab='follow';render();},
     speak:()=>{if(!g.speechSynthesis||!g.SpeechSynthesisUtterance)throw Error('Lecture vocale indisponible.');g.speechSynthesis.cancel();const u=new g.SpeechSynthesisUtterance(C.overview(data()).briefing);u.lang='fr-FR';u.onerror=()=>notice('La lecture vocale a été interrompue.',true);g.speechSynthesis.speak(u);},stop:()=>g.speechSynthesis?.cancel(),
     'open-meeting':()=>bridge().open('agenda',data().meetingPreparations.find(x=>x.id===selected)?.agendaId),'open-arbitration':()=>bridge().open('decisions',arbitration),'open-report':()=>bridge().open('documents',data().meetingPreparations.find(x=>x.id===selected)?.finalReportId)};
-  function selectTab(key){if(!['prepare','arbitrate','follow','brief'].includes(key))return;tab=key;preview=null;render();}
+  function selectTab(key){g.DeosJarvisDiagnostic?.("onglet "+key);if(!['prepare','arbitrate','follow','brief'].includes(key))return;tab=key;preview=null;render();}
   async function handleClick(el){
+    g.DeosJarvisDiagnostic?.("commande "+el?.dataset?.jarvis+" occupé="+busy);
     if(!el||busy)return;const act=el.dataset.jarvis;el.disabled=true;
     try{if(act==='tab'){tab=el.dataset.tab;preview=null;render();}else if(act==='open-action'||act==='open-decision')bridge().open(act==='open-action'?'actions':'decisions',el.dataset.id);else await handlers[act]?.();}
     catch(e){notice(e.message||String(e),true);}finally{if(el.isConnected)el.disabled=false;}
