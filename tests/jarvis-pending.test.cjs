@@ -9,7 +9,7 @@ for(const f of ['tools/codir-project-assignments.js','tools/codir-transform.js',
 const until=async fn=>{for(let n=0;n<150&&!fn();n++)await new Promise(r=>setTimeout(r,20));assert(fn());};
 await until(()=>w.document.querySelector('.nav[data-view="codirJarvis"]').onclick);
 assert.equal(w.DeosTest.ready(),false);w.setView('codirJarvis');assert.equal(w.document.getElementById('app').inert,false);assert(w.document.querySelector('.j-readonly'));assert(w.document.querySelector('[data-jarvis="create"]').disabled);
-for(const tab of ['arbitrate','follow','brief','prepare']){w.document.querySelector('[data-tab="'+tab+'"]').click();assert.equal(w.document.querySelector('[aria-current="page"]').dataset.tab,tab);assert.equal(w.document.getElementById('app').inert,false);}
+for(const tab of ['arbitrate','follow','brief','prepare']){w.document.querySelector('[data-tab="'+tab+'"]').click();assert.equal(w.document.querySelector('.j-tabs [aria-current="page"]').dataset.tab,tab);assert.equal(w.document.getElementById('app').inert,false);}
 w.setView('cockpit');assert.equal(w.document.getElementById('app').inert,true);w.setView('codirJarvis');assert.equal(w.document.getElementById('app').inert,false);
 await assert.rejects(w.DeosCodirBridge.commit({actions:[]}),/pas encore prête/);assert.equal(w.DeosTest.ready(),false);
 w.document.querySelector('[data-jarvis="prepare-copy"]').click();await until(()=>w.document.getElementById('jNotice').textContent.includes('Connecte-toi'));assert.equal(w.DeosTest.ready(),false);assert.equal(w.document.querySelector('[data-jarvis="create"]').disabled,true);
