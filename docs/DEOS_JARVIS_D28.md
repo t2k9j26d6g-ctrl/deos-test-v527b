@@ -63,3 +63,7 @@ Cause reproduite : le démarrage laisse volontairement `#app` en `inert` lorsque
 Jarvis est désormais consultable dans ce cas, avec un bandeau explicite de lecture seule. Les commandes d’écriture et le traitement des rappels sont désactivés ; le pont de sauvegarde refuse toujours les écritures si `DeosTest.ready()` est faux. Une commande permet de relancer la préparation de la source avec la connexion DEOS existante ; sans connexion/source exploitable, elle affiche l’information manquante sans fabriquer une copie vide. Les autres vues conservent le verrou de démarrage tant que la copie n’est pas prête. Une copie prête conserve le parcours d’enregistrement existant.
 
 Le test `jarvis-pending.test.cjs` démarre l’application sans source, reproduit le verrou, vérifie les quatre onglets, les boutons d’écriture désactivés, le verrou des autres vues et le refus de créer une fausse copie vide. Le diagnostic optionnel `?jarvisDiagnostic=1` ne fonctionne qu’en TEST et n’enregistre/transmet aucune donnée ; il permet de voir les cibles de clic et erreurs JavaScript.
+
+### Visibilité du changement d’onglet
+
+Dans l’espace Jarvis, le bloc COMDIR commun est désormais replié au-dessus de la navigation. Le panneau de l’onglet suit immédiatement les quatre boutons ; le clic replace la navigation en haut de la zone visible. Le cockpit conserve la carte COMDIR détaillée. Cette correction évite qu’un changement de vue soit masqué sous des blocs identiques et hors écran. Elle ne modifie ni les données ni les conditions d’enregistrement.

@@ -15,7 +15,7 @@ async function main(){
  const fill=(id,value)=>{const el=w.document.getElementById(id);assert(el,id);el.value=value;};
  const page=()=>w.document.querySelector('#app').textContent;
  try{
-  await until(()=>w.DeosTest.ready());await new Promise(r=>setTimeout(r,1000));w.setView('cockpit');assert(w.document.querySelector('#medReminder').textContent.includes('COMDIR MED'));w.setView('codirJarvis');assert(page().includes('CODIR & Jarvis'));assert(page().includes('pas activées'));
+  await until(()=>w.DeosTest.ready());await new Promise(r=>setTimeout(r,1000));w.setView('cockpit');assert(w.document.querySelector('#medReminder').textContent.includes('COMDIR MED'));w.setView('codirJarvis');assert(page().includes('CODIR & Jarvis'));assert(page().includes('pas activées'));assert.equal(w.document.querySelector('.j-med-overview').open,false);assert.equal(w.document.getElementById('jNavigation').nextElementSibling.id,'jActivePanel');
   fill('jDate','2026-12-03');fill('jCustom','<script>alert(1)</script> Besoin à arbitrer');click('create');await until(()=>page().includes('Préparation enregistrée'));
   const snap=w.DeosCodirBridge.read();assert.equal(snap.meetingPreparations.filter(p=>p.kind==='codir-jarvis').length,1);assert.equal(snap.agenda.filter(a=>a.type==='CODIR').length,1);assert(!w.document.querySelector('.j-workspace script'));
   click('follow');fill('jNotes','Action : Préparer le pilote');click('preview');click('integrate');await until(()=>page().includes('Valide les éléments'));assert.equal(w.DeosCodirBridge.read().actions.length,snap.actions.length);
@@ -25,7 +25,7 @@ async function main(){
   w.document.querySelector('[data-tab="arbitrate"]').click();fill('ja-title','Choix pilote');fill('ja-problem','Faut-il réaliser un essai ?');fill('ja-facts','Devis reçu');click('save-arbitration');await until(()=>page().includes('Arbitrage préparé'));
   state=w.DeosCodirBridge.read();assert.equal(state.decisions.find(x=>x.title==='Choix pilote').status,'review');fill('ja-chosen','Essai limité');click('decide');await until(()=>page().includes('Coche la validation'));
   w.document.getElementById('jaApprove').checked=true;click('decide');await until(()=>page().includes('Décision validée'));assert.equal(w.DeosCodirBridge.read().decisions.find(x=>x.title==='Choix pilote').decision,'Essai limité');
-  w.document.querySelector('[data-tab="brief"]').click();assert(page().includes('Brief Jarvis'));assert(w.document.querySelector('[data-jarvis="speak"]').disabled);
+  w.document.querySelector('[data-tab="brief"]').click();assert(w.document.getElementById('jActivePanel').textContent.includes('Brief Jarvis'));assert.equal(w.document.getElementById('jActivePanel').getAttribute('aria-label'),'Brief Jarvis');assert(w.document.querySelector('[data-jarvis="speak"]').disabled);
   const backup=w.eval('buildBackupPayload()');assert(JSON.stringify(backup).includes('codir-jarvis'));assert(JSON.stringify(backup).includes('Essai limité'));
   await w.DeosTest.flush();assert.equal(w.localStorage.getItem('deos_projects'),original);assert.equal(w.DeosTest.requestAllowed('https://example.supabase.co/rest/v1/deos_actions',{method:'POST'}),false);
   const stored=w.DeosTest.record();assert(stored.values.deos_meetingPreparations.includes('codir-jarvis'));assert(stored.values.deos_actions.includes('Préparer le pilote'));

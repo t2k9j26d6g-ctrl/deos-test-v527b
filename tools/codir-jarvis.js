@@ -17,13 +17,14 @@
     g.document.getElementById('app').inert=false;
     const d=data(),o=C.overview(d),sessions=d.meetingPreparations.filter(x=>x.kind==='codir-jarvis');
     if(!sessions.some(x=>x.id===selected))selected=sessions[0]?.id||'';
-    const top=`<section class="card j-intro"><div><h2>CODIR & Jarvis</h2><p>Préparer les arbitrages, décider et suivre les engagements dans DEOS.</p></div><p class="muted">Version TEST · préparation à partir des données chargées dans DEOS. L’analyse par IA et les connexions Gmail ne sont pas activées dans ce module.</p></section><nav class="j-tabs" aria-label="Étapes du CODIR">${[['prepare','Préparer le CODIR'],['arbitrate','Arbitrages'],['follow','Notes et décisions'],['brief','Brief Jarvis']].map(([key,label])=>`<button type="button" data-jarvis="tab" onclick="DeosJarvis.selectTab('${key}')" data-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav><p id="jNotice" role="status" aria-live="polite"></p>`;
+    const top=`<section class="card j-intro"><div><h2>CODIR & Jarvis</h2><p>Préparer les arbitrages, décider et suivre les engagements dans DEOS.</p></div><p class="muted">Version TEST · préparation à partir des données chargées dans DEOS. L’analyse par IA et les connexions Gmail ne sont pas activées dans ce module.</p></section>`;
+    const tabs=`<nav id="jNavigation" class="j-tabs" aria-label="Étapes du CODIR">${[['prepare','Préparer le CODIR'],['arbitrate','Arbitrages'],['follow','Notes et décisions'],['brief','Brief Jarvis']].map(([key,label])=>`<button type="button" data-jarvis="tab" onclick="DeosJarvis.selectTab('${key}')" data-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav>`;
     let html='';
     if(tab==='prepare')html=prepareHtml(d,o,sessions);
     if(tab==='arbitrate')html=arbitrationHtml(d);
     if(tab==='follow')html=followHtml(d,sessions);
     if(tab==='brief')html=briefHtml(o);
-    g.document.getElementById('app').innerHTML=`<div class="j-workspace">${top}${bridge().isReady?.()===false?`<section class="card j-readonly" role="status"><h3>Copie TEST en attente de préparation</h3><p>Tu peux consulter les onglets et le briefing. Les enregistrements sont désactivés pour protéger les données.</p><p>Connecte-toi à ton compte DEOS, puis prépare la copie de travail. Aucune copie vide ne sera créée à la place de tes données.</p>${button('prepare-copy','Préparer ma copie TEST')}</section>`:''}<div id="medReminder">${g.DeosMed?.html()||''}</div>${html}</div>`;
+    g.document.getElementById('app').innerHTML=`<div class="j-workspace">${top}${bridge().isReady?.()===false?`<section class="card j-readonly" role="status"><h3>Copie TEST en attente de préparation</h3><p>Tu peux consulter les onglets et le briefing. Les enregistrements sont désactivés pour protéger les données.</p><p>Connecte-toi à ton compte DEOS, puis prépare la copie de travail. Aucune copie vide ne sera créée à la place de tes données.</p>${button('prepare-copy','Préparer ma copie TEST')}</section>`:''}<details class="j-med-overview"><summary>COMDIR Méditerranée · tableau régional</summary><div id="medReminder">${g.DeosMed?.html()||''}</div></details>${tabs}<section id="jActivePanel" class="j-active-panel" aria-label="${esc({prepare:'Préparer le CODIR',arbitrate:'Arbitrages',follow:'Notes et décisions',brief:'Brief Jarvis'}[tab])}"><p id="jNotice" role="status" aria-live="polite"></p>${html}</section></div>`;
     bindControls();
     if(tab==='arbitrate'&&arbitration){const row=d.decisions.find(x=>x.id===arbitration);if(row){for(const id of ['title','problem','owner','reviewDate']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row[id]||'';}for(const id of ['facts','sources','hypotheses','options','impacts','risks','chosen']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row.jarvisArbitration?.[id]||'';}g.document.getElementById('ja-folder').value=row.linkedFolders?.[0]||'';g.document.getElementById('ja-project').value=row.linkedProjects?.[0]||'';}}
   }
@@ -78,11 +79,11 @@
     prepare:()=>{tab='prepare';render();},follow:()=>{tab='follow';render();},
     speak:()=>{if(!g.speechSynthesis||!g.SpeechSynthesisUtterance)throw Error('Lecture vocale indisponible.');g.speechSynthesis.cancel();const u=new g.SpeechSynthesisUtterance(C.overview(data()).briefing);u.lang='fr-FR';u.onerror=()=>notice('La lecture vocale a été interrompue.',true);g.speechSynthesis.speak(u);},stop:()=>g.speechSynthesis?.cancel(),
     'open-meeting':()=>bridge().open('agenda',data().meetingPreparations.find(x=>x.id===selected)?.agendaId),'open-arbitration':()=>bridge().open('decisions',arbitration),'open-report':()=>bridge().open('documents',data().meetingPreparations.find(x=>x.id===selected)?.finalReportId)};
-  function selectTab(key){g.DeosJarvisDiagnostic?.("onglet "+key);if(!['prepare','arbitrate','follow','brief'].includes(key))return;tab=key;preview=null;render();}
+  function selectTab(key){g.DeosJarvisDiagnostic?.("onglet "+key);if(!['prepare','arbitrate','follow','brief'].includes(key))return;tab=key;preview=null;render();g.document.getElementById('jNavigation')?.scrollIntoView?.({block:'start',behavior:'smooth'});}
   async function handleClick(el){
     g.DeosJarvisDiagnostic?.("commande "+el?.dataset?.jarvis+" occupé="+busy);
     if(!el||busy||el.disabled)return;const act=el.dataset.jarvis;if(writeCommands.has(act)&&bridge()?.isReady?.()===false){notice('La copie TEST doit être préparée avant enregistrement.',true);return;}el.disabled=true;
-    try{if(act==='tab'){tab=el.dataset.tab;preview=null;render();}else if(act==='open-action'||act==='open-decision')bridge().open(act==='open-action'?'actions':'decisions',el.dataset.id);else await handlers[act]?.();}
+    try{if(act==='tab'){selectTab(el.dataset.tab);}else if(act==='open-action'||act==='open-decision')bridge().open(act==='open-action'?'actions':'decisions',el.dataset.id);else await handlers[act]?.();}
     catch(e){notice(e.message||String(e),true);}finally{if(el.isConnected)el.disabled=false;}
   }
   function bindControls(root=g.document.querySelector('.j-workspace')){
