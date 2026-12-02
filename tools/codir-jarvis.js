@@ -13,7 +13,7 @@
     if(!bridge())return;
     const d=data(),o=C.overview(d),sessions=d.meetingPreparations.filter(x=>x.kind==='codir-jarvis');
     if(!sessions.some(x=>x.id===selected))selected=sessions[0]?.id||'';
-    const top=`<section class="card j-intro"><div><h2>CODIR & Jarvis</h2><p>Préparer les arbitrages, décider et suivre les engagements dans DEOS.</p></div><p class="muted">Version TEST · préparation à partir des données chargées dans DEOS. L’analyse par IA et les connexions Gmail ne sont pas activées dans ce module.</p></section><nav class="j-tabs" aria-label="Étapes du CODIR">${[['prepare','Préparer le CODIR'],['arbitrate','Arbitrages'],['follow','Notes et décisions'],['brief','Brief Jarvis']].map(([key,label])=>`<button type="button" data-jarvis="tab" onclick="DeosJarvis.command(this)" data-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav><p id="jNotice" role="status" aria-live="polite"></p>`;
+    const top=`<section class="card j-intro"><div><h2>CODIR & Jarvis</h2><p>Préparer les arbitrages, décider et suivre les engagements dans DEOS.</p></div><p class="muted">Version TEST · préparation à partir des données chargées dans DEOS. L’analyse par IA et les connexions Gmail ne sont pas activées dans ce module.</p></section><nav class="j-tabs" aria-label="Étapes du CODIR">${[['prepare','Préparer le CODIR'],['arbitrate','Arbitrages'],['follow','Notes et décisions'],['brief','Brief Jarvis']].map(([key,label])=>`<button type="button" data-jarvis="tab" onclick="DeosJarvis.selectTab('${key}')" data-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav><p id="jNotice" role="status" aria-live="polite"></p>`;
     let html='';
     if(tab==='prepare')html=prepareHtml(d,o,sessions);
     if(tab==='arbitrate')html=arbitrationHtml(d);
@@ -74,6 +74,7 @@
     prepare:()=>{tab='prepare';render();},follow:()=>{tab='follow';render();},
     speak:()=>{if(!g.speechSynthesis||!g.SpeechSynthesisUtterance)throw Error('Lecture vocale indisponible.');g.speechSynthesis.cancel();const u=new g.SpeechSynthesisUtterance(C.overview(data()).briefing);u.lang='fr-FR';u.onerror=()=>notice('La lecture vocale a été interrompue.',true);g.speechSynthesis.speak(u);},stop:()=>g.speechSynthesis?.cancel(),
     'open-meeting':()=>bridge().open('agenda',data().meetingPreparations.find(x=>x.id===selected)?.agendaId),'open-arbitration':()=>bridge().open('decisions',arbitration),'open-report':()=>bridge().open('documents',data().meetingPreparations.find(x=>x.id===selected)?.finalReportId)};
+  function selectTab(key){if(!['prepare','arbitrate','follow','brief'].includes(key))return;tab=key;preview=null;render();}
   async function handleClick(el){
     if(!el||busy)return;const act=el.dataset.jarvis;el.disabled=true;
     try{if(act==='tab'){tab=el.dataset.tab;preview=null;render();}else if(act==='open-action'||act==='open-decision')bridge().open(act==='open-action'?'actions':'decisions',el.dataset.id);else await handlers[act]?.();}
@@ -83,5 +84,5 @@
     root?.querySelectorAll('[data-jarvis]').forEach(el=>{if(!el.dataset.jarvisBound){el.dataset.jarvisBound='1';el.onclick=()=>handleClick(el);}});
     root?.querySelectorAll('[data-j-change]').forEach(el=>{el.addEventListener('change',()=>{if(el.dataset.jChange==='session')selected=el.value;else arbitration=el.value;preview=null;render();});});
   }
-  g.DeosJarvis=Object.freeze({render,command:handleClick});
+  g.DeosJarvis=Object.freeze({render,command:handleClick,selectTab});
 })(window);
