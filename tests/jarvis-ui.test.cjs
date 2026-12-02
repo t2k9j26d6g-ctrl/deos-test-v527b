@@ -7,6 +7,7 @@ async function main(){
  w.console={...console,log:()=>{},info:()=>{},warn:()=>{}};
  for(const [k,v] of Object.entries(source))w.localStorage.setItem('deos_'+k,JSON.stringify(v));
  const original=w.localStorage.getItem('deos_projects');
+ w.document.getElementById('app').addEventListener('click',e=>e.stopPropagation());
  w.eval(fs.readFileSync('tools/codir-test-runtime.js','utf8'));await w.DeosTest.loaded;
  for(const f of ['tools/codir-project-assignments.js','tools/codir-transform.js','tools/direction-plan.js','tools/direction-release.js','supabase-client.js','remote-adapter.js','tools/codir-jarvis-core.js','tools/comdir-med.js','tools/codir-jarvis.js','app.js'])w.eval(fs.readFileSync(f,'utf8'));
  const until=async(test)=>{const end=Date.now()+10000;while(!test()&&Date.now()<end)await new Promise(r=>setTimeout(r,20));assert(test(),'Timeout: '+w.document.getElementById('jNotice')?.textContent+' / '+w.document.getElementById('deosStartupStatus')?.textContent);};

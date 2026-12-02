@@ -20,6 +20,7 @@
     if(tab==='follow')html=followHtml(d,sessions);
     if(tab==='brief')html=briefHtml(o);
     g.document.getElementById('app').innerHTML=`<div class="j-workspace">${top}<div id="medReminder">${g.DeosMed?.html()||''}</div>${html}</div>`;
+    bindControls();
     if(tab==='arbitrate'&&arbitration){const row=d.decisions.find(x=>x.id===arbitration);if(row){for(const id of ['title','problem','owner','reviewDate']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row[id]||'';}for(const id of ['facts','sources','hypotheses','options','impacts','risks','chosen']){const el=g.document.getElementById('ja-'+id);if(el)el.value=row.jarvisArbitration?.[id]||'';}g.document.getElementById('ja-folder').value=row.linkedFolders?.[0]||'';g.document.getElementById('ja-project').value=row.linkedProjects?.[0]||'';}}
   }
   function sessionSelect(sessions){return `<label>Réunion<select id="jSession" data-j-change="session">${sessions.map(s=>`<option value="${esc(s.id)}" ${s.id===selected?'selected':''}>${esc(C.title(data().agenda.find(a=>a.id===s.agendaId)||{}))} — ${esc(data().agenda.find(a=>a.id===s.agendaId)?.date||'')}</option>`).join('')}</select></label>`;}
@@ -61,6 +62,7 @@
   function previewNotes(){
     preview={id:selected,notes:v('jNotes')};const parsed=C.parseNotes(preview.notes);
     const p=g.document.getElementById('jPreview');p.innerHTML=`<h4>À vérifier avant intégration</h4><p>${parsed.decisions.length} décision(s), ${parsed.actions.length} action(s), ${parsed.unclassified.length} ligne(s) conservée(s) comme notes.</p><ul>${[...parsed.decisions.map(x=>'Décision : '+x.title),...parsed.actions.map(x=>'Action : '+x.title+' — '+(x.owner||'Responsable à définir')+' — '+(x.due||'Échéance à définir')),...parsed.warnings].map(x=>`<li>${esc(x)}</li>`).join('')}</ul><label class="j-check"><input id="jApprove" type="checkbox">J’ai vérifié ces éléments et valide leur enregistrement dans DEOS.</label>${button('integrate','Enregistrer décisions et actions',!parsed.decisions.length&&!parsed.actions.length?'disabled':'')}`;
+    bindControls(p);
   }
   async function integrate(){
     if(!preview||preview.id!==selected||preview.notes!==v('jNotes'))throw Error('Les notes ont changé. Examine à nouveau les éléments à intégrer.');
@@ -72,7 +74,14 @@
     prepare:()=>{tab='prepare';render();},follow:()=>{tab='follow';render();},
     speak:()=>{if(!g.speechSynthesis||!g.SpeechSynthesisUtterance)throw Error('Lecture vocale indisponible.');g.speechSynthesis.cancel();const u=new g.SpeechSynthesisUtterance(C.overview(data()).briefing);u.lang='fr-FR';u.onerror=()=>notice('La lecture vocale a été interrompue.',true);g.speechSynthesis.speak(u);},stop:()=>g.speechSynthesis?.cancel(),
     'open-meeting':()=>bridge().open('agenda',data().meetingPreparations.find(x=>x.id===selected)?.agendaId),'open-arbitration':()=>bridge().open('decisions',arbitration),'open-report':()=>bridge().open('documents',data().meetingPreparations.find(x=>x.id===selected)?.finalReportId)};
-  g.document.addEventListener('click',async event=>{const el=event.target.closest?.('[data-jarvis]');if(!el||!el.closest('.j-workspace'))return;event.preventDefault();if(busy)return;const act=el.dataset.jarvis;el.disabled=true;try{if(act==='tab'){tab=el.dataset.tab;preview=null;render();}else if(act==='open-action'||act==='open-decision')bridge().open(act==='open-action'?'actions':'decisions',el.dataset.id);else await handlers[act]?.();}catch(e){notice(e.message||String(e),true);}finally{if(el.isConnected)el.disabled=false;}});
-  g.document.addEventListener('change',event=>{if(event.target.dataset.jChange==='session'){selected=event.target.value;preview=null;render();}if(event.target.dataset.jChange==='arbitration'){arbitration=event.target.value;render();}});
+  async function handleClick(event){
+    const el=event.currentTarget;if(busy)return;event.preventDefault();const act=el.dataset.jarvis;el.disabled=true;
+    try{if(act==='tab'){tab=el.dataset.tab;preview=null;render();}else if(act==='open-action'||act==='open-decision')bridge().open(act==='open-action'?'actions':'decisions',el.dataset.id);else await handlers[act]?.();}
+    catch(e){notice(e.message||String(e),true);}finally{if(el.isConnected)el.disabled=false;}
+  }
+  function bindControls(root=g.document.querySelector('.j-workspace')){
+    root?.querySelectorAll('[data-jarvis]').forEach(el=>{if(!el.dataset.jarvisBound){el.dataset.jarvisBound='1';el.addEventListener('click',handleClick);}});
+    root?.querySelectorAll('[data-j-change]').forEach(el=>{el.addEventListener('change',()=>{if(el.dataset.jChange==='session')selected=el.value;else arbitration=el.value;preview=null;render();});});
+  }
   g.DeosJarvis=Object.freeze({render});
 })(window);

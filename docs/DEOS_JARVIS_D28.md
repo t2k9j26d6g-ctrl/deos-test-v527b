@@ -49,3 +49,9 @@ Les tests existants de migration, démarrage, conservation des archives et isola
 Le cockpit et l’espace CODIR & Jarvis affichent le prochain COMDIR MED de l’agenda chargé. La veille à 10 h Europe/Paris, le rappel devient « À remplir » et reste présent après la réunion jusqu’au clic « Tableau rempli · marquer comme traité ». Vérification toutes les 30 secondes et au retour dans l’application. Aucun service d’arrière-plan, tâche ChatGPT, notification système ou écriture dans Google Sheets.
 
 La carte donne le lien régional, les bornes de la semaine ISO S-1 et les instances sociales repérées dans l’agenda (programmation seule, sans déduire leur tenue ou leurs conclusions). L’IPO bench reste explicitement à compléter ; aucun accès Gmail n’est ajouté. Le traitement est enregistré dans meetingPreparations et les sauvegardes TEST existantes. Un report de date/heure déclenche un nouveau rappel. Une annulation ou suppression n’est prise en compte qu’après actualisation des données d’agenda. La dernière synchronisation connue est affichée ; ce module ne crée pas une nouvelle connexion Google.
+
+### Correctif présentation et commandes Jarvis
+
+La carte COMDIR privilégie la prochaine réunion et conserve les rappels passés dans un historique replié, du plus récent au plus ancien. Les dates sont lisibles en français, les données sociales et l’IPO sont séparées en deux panneaux. Aucun rappel ancien n’est supprimé ou marqué traité automatiquement.
+
+Les commandes Jarvis sont liées directement aux boutons après chaque rendu, y compris les boutons créés dans la prévisualisation des notes. Elles ne dépendent plus de la propagation des clics jusqu’au document. Le test d’interface inclut désormais un conteneur qui arrête cette propagation et vérifie le parcours complet, la validation obligatoire et l’enregistrement des liens. Le traitement COMDIR intercepte le clic avant les gestionnaires de conteneur.
