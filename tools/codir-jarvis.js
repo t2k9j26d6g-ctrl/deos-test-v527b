@@ -7,13 +7,13 @@
   const data=()=>bridge().read();
   const v=id=>g.document.getElementById(id)?.value.trim()||'';
   const opts=(rows,empty='Aucun')=>`<option value="">${empty}</option>`+rows.filter(x=>!x.archived).map(x=>`<option value="${esc(x.id)}">${esc(C.title(x))}</option>`).join('');
-  const button=(act,label,extra='')=>`<button type="button" class="secondary" data-jarvis="${act}" ${extra}>${label}</button>`;
+  const button=(act,label,extra='')=>`<button type="button" class="secondary" data-jarvis="${act}" onclick="DeosJarvis.command(event)" ${extra}>${label}</button>`;
   function notice(message,error=false){const n=g.document.getElementById('jNotice');if(n){n.textContent=message;n.className=error?'j-notice error':'j-notice';n.scrollIntoView?.({block:'nearest'});}}
   function render(){
     if(!bridge())return;
     const d=data(),o=C.overview(d),sessions=d.meetingPreparations.filter(x=>x.kind==='codir-jarvis');
     if(!sessions.some(x=>x.id===selected))selected=sessions[0]?.id||'';
-    const top=`<section class="card j-intro"><div><h2>CODIR & Jarvis</h2><p>Préparer les arbitrages, décider et suivre les engagements dans DEOS.</p></div><p class="muted">Version TEST · préparation à partir des données chargées dans DEOS. L’analyse par IA et les connexions Gmail ne sont pas activées dans ce module.</p></section><nav class="j-tabs" aria-label="Étapes du CODIR">${[['prepare','Préparer le CODIR'],['arbitrate','Arbitrages'],['follow','Notes et décisions'],['brief','Brief Jarvis']].map(([key,label])=>`<button type="button" data-jarvis="tab" data-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav><p id="jNotice" role="status" aria-live="polite"></p>`;
+    const top=`<section class="card j-intro"><div><h2>CODIR & Jarvis</h2><p>Préparer les arbitrages, décider et suivre les engagements dans DEOS.</p></div><p class="muted">Version TEST · préparation à partir des données chargées dans DEOS. L’analyse par IA et les connexions Gmail ne sont pas activées dans ce module.</p></section><nav class="j-tabs" aria-label="Étapes du CODIR">${[['prepare','Préparer le CODIR'],['arbitrate','Arbitrages'],['follow','Notes et décisions'],['brief','Brief Jarvis']].map(([key,label])=>`<button type="button" data-jarvis="tab" onclick="DeosJarvis.command(event)" data-tab="${key}" aria-current="${tab===key?'page':'false'}">${label}</button>`).join('')}</nav><p id="jNotice" role="status" aria-live="polite"></p>`;
     let html='';
     if(tab==='prepare')html=prepareHtml(d,o,sessions);
     if(tab==='arbitrate')html=arbitrationHtml(d);
@@ -80,8 +80,8 @@
     catch(e){notice(e.message||String(e),true);}finally{if(el.isConnected)el.disabled=false;}
   }
   function bindControls(root=g.document.querySelector('.j-workspace')){
-    root?.querySelectorAll('[data-jarvis]').forEach(el=>{if(!el.dataset.jarvisBound){el.dataset.jarvisBound='1';el.addEventListener('click',handleClick);}});
+    root?.querySelectorAll('[data-jarvis]').forEach(el=>{if(!el.dataset.jarvisBound){el.dataset.jarvisBound='1';el.onclick=handleClick;}});
     root?.querySelectorAll('[data-j-change]').forEach(el=>{el.addEventListener('change',()=>{if(el.dataset.jChange==='session')selected=el.value;else arbitration=el.value;preview=null;render();});});
   }
-  g.DeosJarvis=Object.freeze({render});
+  g.DeosJarvis=Object.freeze({render,command:handleClick});
 })(window);
