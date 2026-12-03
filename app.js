@@ -1,4 +1,4 @@
-const DEOS_VERSION = window.DeosTest ? "V5.30-D30-TEST" : "V5.30-D27.3-PROD";
+const DEOS_VERSION = window.DeosTest ? "V5.30-D31-TEST" : "V5.30-D27.3-PROD";
 // Notes N2 TEST — boîte d’entrée opérationnelle : Notes à traiter dans le Cockpit.
 
 // -- V5.23C : feedback visuel commun pour les actions asynchrones ----------------
