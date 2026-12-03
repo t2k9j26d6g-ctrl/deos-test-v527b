@@ -4,7 +4,7 @@
     if(window.DeosTest)await window.DeosTest.loaded;
     const safety=document.createElement('script');safety.src='tools/safeguard.js?v=27.3';
     await new Promise((resolve,reject)=>{safety.onload=resolve;safety.onerror=reject;document.body.appendChild(safety);});
-    const script=document.createElement('script');script.src='app.js?v=530D30-TEST';
+    const script=document.createElement('script');script.src='app.js?v=530D31-TEST';
     script.onerror=()=>{document.getElementById('app').textContent='Chargement de DEOS interrompu. Les données existantes sont conservées.';};
     document.body.appendChild(script);
   }catch(error){
