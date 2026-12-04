@@ -16,7 +16,11 @@
     if(projects.some(p=>!p.id)||new Set(projects.map(p=>p.id)).size!==projects.length)throw Error("Identifiants projets absents ou dupliqués.");
     const ids={}, replacement={}, convertedIds={};
     for(const [name,old] of Object.entries(targets)){
-      const f=byName.get(norm(old));if(!f)throw Error("Dossier introuvable : "+old);
+      const legacy = byName.get(norm(old));
+      const current = byName.get(norm(name));
+      if (legacy && current && legacy !== current) throw Error("Deux dossiers candidats pour : " + name);
+      const f = legacy || current;
+      if (!f) throw Error("Dossier introuvable : " + old);
       ids[name]=f.id; f.name=name;f.category=name;
     }
     const converted=[];
