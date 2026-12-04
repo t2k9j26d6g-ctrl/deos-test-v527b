@@ -16,7 +16,7 @@ async function main(){
  const page=()=>w.document.querySelector('#app').textContent;
  try{
   await until(()=>w.DeosTest.ready());await new Promise(r=>setTimeout(r,1000));w.setView('cockpit');assert(w.document.querySelector('#medReminder').textContent.includes('COMDIR MED'));w.setView('codirJarvis');assert(page().includes('CODIR & Jarvis'));assert(page().includes('pas activées'));assert.equal(w.document.querySelector('.j-med-overview').open,false);assert.equal(w.document.getElementById('jNavigation').nextElementSibling.id,'jActivePanel');
-  fill('jDate','2026-12-03');fill('jCustom','<script>alert(1)</script> Besoin à arbitrer');click('create');await until(()=>page().includes('Préparation enregistrée'));
+  fill('jTitle','Réunion CODIR');fill('jDate','2026-12-03');fill('jCustom','<script>alert(1)</script> Besoin à arbitrer');click('create');await until(()=>page().includes('Préparation enregistrée'));
   const snap=w.DeosCodirBridge.read();assert.equal(snap.meetingPreparations.filter(p=>p.kind==='codir-jarvis').length,1);assert.equal(snap.agenda.filter(a=>a.type==='CODIR').length,1);assert(!w.document.querySelector('.j-workspace script'));
   click('follow');fill('jNotes','Action : Préparer le pilote');click('preview');click('integrate');await until(()=>page().includes('Valide les éléments'));assert.equal(w.DeosCodirBridge.read().actions.length,snap.actions.length);
   w.document.getElementById('jApprove').checked=true;click('integrate');await until(()=>page().includes('Notes intégrées'));
