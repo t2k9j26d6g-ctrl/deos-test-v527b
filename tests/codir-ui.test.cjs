@@ -21,7 +21,7 @@ try{
  const deadline=Date.now()+15000;while(!w.DeosTest.ready()&&Date.now()<deadline)await new Promise(r=>setTimeout(r,50));
  assert(w.DeosTest.ready(),w.document.getElementById("deosStartupStatus")?.textContent);
  w.setView('folders');const names=Object.keys(w.DeosCodir.targets);for(const name of names)assert(w.document.querySelector('#app').textContent.includes(name),name);
- assert(w.document.getElementById('brandVersion').textContent.includes('D30'));
+ assert(w.document.getElementById('brandVersion').textContent.includes(w.document.title.replace('DEOS ', '')));
  assert(w.DeosTest.ready());
  w.setView('directionCommitments');assert(w.document.querySelector('#app').textContent.includes('11 objectifs')||w.document.querySelector('#app').textContent.includes('/ 11'));w.openAction('act-direction-20261104-04');assert(w.document.querySelector('#app').textContent.includes('Commentaire ancien prototype à conserver'));assert.equal(JSON.parse(w.DeosTest.storage.getItem('deos_actions')).find(a=>a.id==='act-direction-20261104-04').notes,'Commentaire ancien prototype à conserver');const preserved=JSON.parse(w.DeosTest.storage.getItem('deos_actions')).find(a=>a.id==='act-direction-20261104-04');assert.equal(preserved.due,'2026-11-09');assert(preserved.linkedProjects.length);assert.equal(JSON.parse(w.localStorage.getItem('deos_test_engagements_direction_v1'))[0].note,'Commentaire ancien prototype à conserver');
  assert.equal(JSON.parse(w.localStorage.getItem('deos_codir_test_v1')).ready,false);
