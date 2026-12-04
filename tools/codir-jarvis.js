@@ -41,7 +41,7 @@
   function followHtml(d,sessions){
     if(!sessions.length)return `<section class="card"><h3>Notes et décisions</h3><p>Crée d’abord un dossier dans « Préparer le CODIR ».</p>${button('prepare','Préparer une réunion')}</section>`;
     const s=sessions.find(x=>x.id===selected)||sessions[0];
-    return `<section class="card"><h3>Après la réunion</h3>${sessionSelect(sessions)}<p>Conserve tes notes, puis identifie les décisions et actions avec les préfixes ci-dessous. Les lignes libres sont conservées dans le compte rendu, sans interprétation automatique.</p><details><summary>Format de saisie</summary><pre class="j-report">Décision : [arbitrage retenu] | Responsable : [nom] | Revoir le : AAAA-MM-JJ\nAction : [travail convenu] | Responsable : [nom] | Échéance : AAAA-MM-JJ | Décision : [titre exact, facultatif]</pre><p>Retire les champs non convenus. Les responsables et les dates manquants restent à définir.</p></details><label>Notes de la réunion<textarea id="jNotes" rows="10" ${s.jarvis?.imported?'readonly':''}>${esc(s.jarvis?.notes||'')}</textarea></label><div class="row-actions">${button('save-notes','Enregistrer les notes',s.jarvis?.imported?'disabled':'')}${button('preview','Examiner les éléments à intégrer',s.jarvis?.imported?'disabled':'')}${button('export','Télécharger le dossier')}</div>${s.jarvis?.imported?`<p class="j-notice">Notes intégrées. Les décisions et actions restent modifiables dans leurs fiches.</p><div class="row-actions">${(s.linkedDecisions||[]).map(id=>button('open-decision',esc(d.decisions.find(x=>x.id===id)?.title||'Décision'),`data-id="${esc(id)}"`)).join('')}${(s.linkedActions||[]).map(id=>button('open-action',esc(d.actions.find(x=>x.id===id)?.title||'Action'),`data-id="${esc(id)}"`)).join('')}${s.finalReportId?button('open-report','Ouvrir le compte rendu'):''}</div>`:''}<div id="jPreview"></div></section>`;
+    return `<section class="card"><h3>Après la réunion</h3>${sessionSelect(sessions)}<p>Conserve tes notes, puis identifie les décisions et actions avec les préfixes ci-dessous. Les lignes libres sont conservées dans le compte rendu, sans interprétation automatique.</p><details><summary>Format de saisie</summary><pre class="j-report">Décision : [arbitrage retenu] | Responsable : [nom] | Revoir le : AAAA-MM-JJ\nAction : [travail convenu] | Responsable : [nom] | Échéance : AAAA-MM-JJ | Décision : [titre exact, facultatif]</pre><p>Retire les champs non convenus. Les responsables et les dates manquants restent à définir.</p></details><label>Notes de la réunion<textarea id="jNotes" rows="10" ${s.jarvis?.imported?'readonly':''}>${esc(s.jarvis?.notes||'')}</textarea></label>${s.jarvis?.imported?'':'<label>Ajouter une transcription Goodnotes (.txt)<input id="jTranscription" type="file" accept=".txt,text/plain"></label>'}<div class="row-actions">${button('save-notes','Enregistrer les notes',s.jarvis?.imported?'disabled':'')}${button('preview','Examiner les éléments à intégrer',s.jarvis?.imported?'disabled':'')}${button('export','Télécharger le dossier')}</div>${s.jarvis?.imported?`<p class="j-notice">Notes intégrées. Les décisions et actions restent modifiables dans leurs fiches.</p><div class="row-actions">${(s.linkedDecisions||[]).map(id=>button('open-decision',esc(d.decisions.find(x=>x.id===id)?.title||'Décision'),`data-id="${esc(id)}"`)).join('')}${(s.linkedActions||[]).map(id=>button('open-action',esc(d.actions.find(x=>x.id===id)?.title||'Action'),`data-id="${esc(id)}"`)).join('')}${s.finalReportId?button('open-report','Ouvrir le compte rendu'):''}</div>`:''}<div id="jPreview"></div></section>`;
   }
   function briefHtml(o){
     return `<section class="card"><h3>Brief Jarvis du ${esc(o.day)}</h3><p class="muted">Synthèse déterministe des données DEOS chargées. Les messages Gmail et les rendez-vous non importés ne sont pas consultés.</p><p class="j-brief">${esc(o.briefing)}</p><div class="row-actions">${button('speak','Écouter le briefing',!g.speechSynthesis?'disabled':'')}${button('stop','Arrêter la lecture')}${button('refresh','Actualiser')}</div>${!g.speechSynthesis?'<p>La lecture vocale n’est pas disponible dans ce navigateur.</p>':''}<h4>Points à compléter</h4><p>${o.unnamed.length} action(s) sans responsable, ${o.missingDates.length} sans échéance valide.</p><h4>Actions en retard</h4>${o.overdue.map(a=>`<p>${button('open-action',esc(a.title),`data-id="${esc(a.id)}"`)} — ${esc(a.due)} — ${esc(a.owner||'Responsable à définir')}</p>`).join('')||'<p>Aucune action en retard détectée.</p>'}</section>`;
@@ -88,6 +88,26 @@
   }
   function bindControls(root=g.document.querySelector('.j-workspace')){
     root?.querySelectorAll('[data-jarvis]').forEach(el=>{if(!el.dataset.jarvisBound){el.dataset.jarvisBound='1';el.onclick=()=>handleClick(el);}});
+    root?.querySelector('#jTranscription')?.addEventListener('change', async event => {
+      const input = event.currentTarget;
+      const file = input.files?.[0];
+      const notes = g.document.getElementById('jNotes');
+      if (!file || !notes || notes.readOnly) return;
+      try {
+        if (!/\.txt$/i.test(file.name) || file.size > 1000000) throw Error('Choisis un fichier .txt de 1 Mo maximum.');
+        const transcription = (await file.text()).trim();
+        if (!transcription) throw Error('La transcription est vide.');
+        if (!notes.isConnected) return;
+        notes.value = [notes.value.trimEnd(), transcription].filter(Boolean).join('\n\n');
+        preview = null;
+        g.document.getElementById('jPreview')?.replaceChildren();
+        notice('Transcription ajoutée aux notes. Relis-la avant de l’enregistrer.');
+      } catch (error) {
+        if (notes.isConnected) notice(error.message, true);
+      } finally {
+        input.value = '';
+      }
+    });
     root?.querySelectorAll('[data-j-change]').forEach(el=>{el.addEventListener('change',()=>{if(el.dataset.jChange==='session')selected=el.value;else arbitration=el.value;preview=null;render();});});
   }
   g.DeosJarvis=Object.freeze({render,command:handleClick,selectTab});
