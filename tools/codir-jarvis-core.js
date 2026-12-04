@@ -35,20 +35,26 @@
     ];
   }
   function prepare(data, values, now = new Date()) {
+    const meeting = list(data.agenda).find(row => row.id === values.agendaId);
+    if (values.agendaId && !meeting) throw Error('Rendez-vous introuvable.');
+    if (meeting && list(data.meetingPreparations).some(row => row.agendaId === meeting.id)) throw Error('Ce rendez-vous a déjà une préparation. Ouvre-la depuis Agenda / Réunions.');
+    if (meeting) values = {...values, title:meeting.title, date:meeting.date};
+    const type = ['CODIR','CSE','CSSCT','Autre'].includes(values.type) ? values.type : 'CODIR';
+    const objectives = {CODIR:'Examiner les sujets sélectionnés et tracer les arbitrages.',CSE:'Préparer les réponses et pièces pour les points inscrits à l’ordre du jour.',CSSCT:'Examiner les risques, les mesures de prévention et le suivi des actions.',Autre:'Préparer les sujets, les documents utiles et les suites attendues.'};
     if (!text(values.title) || !dateOK(values.date)) throw Error('Renseigne un titre et une date de réunion valides.');
     const available = candidates(data, localDate(now));
-    const selected = uniq(values.selected).map(key => available.find(c => c.key === key));
+    const selected = uniq(type === 'CODIR' ? values.selected : []).map(key => available.find(c => c.key === key));
     if (selected.some(x=>!x)) throw Error('Un sujet sélectionné a changé. Actualise la préparation.');
     const custom = text(values.custom);
     if (!selected.length && !custom) throw Error('Sélectionne un sujet ou ajoute un sujet libre.');
     const id = values.id || 'jarvis-codir-'+hash(now.toISOString()+'-'+Math.random());
-    const agendaId = 'agenda-'+id;
+    const agendaId = meeting?.id || 'agenda-'+id;
     const topics = selected.map(c => ({id:c.key, sourceType:c.type, sourceId:c.id, text:c.title, question:c.question, reason:c.reason}));
-    if(custom) topics.push({id:'custom-'+hash(custom),text:custom,question:'Décision attendue à préciser',reason:'Sujet ajouté par la direction'});
+    if(custom) topics.push({id:'custom-'+hash(custom),text:custom,question:type === 'CODIR' ? 'Décision attendue à préciser' : 'Éléments à préparer',reason:'Sujet ajouté par la direction'});
     const linkedFolders = uniq(selected.flatMap(c=>c.linkedFolders)), linkedProjects = uniq(selected.flatMap(c=>c.linkedProjects));
     return {
-      agenda:{id:agendaId,title:text(values.title),date:values.date,type:'CODIR',description:'Dossier préparé dans CODIR & Jarvis',linkedFolders,linkedProjects,allDay:true},
-      prep:{id,agendaId,kind:'codir-jarvis',status:'À préparer',organizer:text(values.owner),objectiveMain:'Examiner les sujets sélectionnés et tracer les arbitrages.',agendaTopics:topics,linkedFolders,linkedProjects,linkedActions:selected.filter(c=>c.type==='actions').map(c=>c.id),linkedDecisions:selected.filter(c=>c.type==='decisions').map(c=>c.id),jarvis:{version:1,createdAt:now.toISOString(),notes:'',imported:false}}
+      agenda:meeting || {id:agendaId,title:text(values.title),date:values.date,type,description:'Dossier préparé dans CODIR & Jarvis',linkedFolders,linkedProjects,allDay:true},
+      prep:{id,agendaId,kind:'codir-jarvis',status:'À préparer',organizer:text(values.owner),objectiveMain:objectives[type],agendaTopics:topics,linkedFolders,linkedProjects,linkedActions:selected.filter(c=>c.type==='actions').map(c=>c.id),linkedDecisions:selected.filter(c=>c.type==='decisions').map(c=>c.id),jarvis:{meetingType:type,version:1,createdAt:now.toISOString(),notes:'',imported:false}}
     };
   }
   function parseNotes(notes) {
