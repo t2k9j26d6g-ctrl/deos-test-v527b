@@ -7,7 +7,7 @@
   const data=()=>bridge().read();
   const v=id=>g.document.getElementById(id)?.value.trim()||'';
   const opts=(rows,empty='Aucun')=>`<option value="">${empty}</option>`+rows.filter(x=>!x.archived).map(x=>`<option value="${esc(x.id)}">${esc(C.title(x))}</option>`).join('');
-  const writeCommands=new Set(['create','save-arbitration','decide','save-notes','integrate']);
+  const writeCommands=new Set(['create','save-arbitration','decide','save-notes','save-preparation','integrate']);
   const button=(act,label,extra='')=>`<button type="button" class="secondary" ${writeCommands.has(act)&&bridge()?.isReady?.()===false?'disabled title="La copie TEST doit être préparée avant enregistrement."':''} data-jarvis="${act}" onclick="DeosJarvis.command(this)" ${extra}>${label}</button>`;
   function notice(message,error=false){const n=g.document.getElementById('jNotice');if(n){n.textContent=message;n.className=error?'j-notice error':'j-notice';n.scrollIntoView?.({block:'nearest'});}}
   function render(){
@@ -31,7 +31,32 @@
   function sessionSelect(sessions){return `<label>Réunion<select id="jSession" data-j-change="session">${sessions.map(s=>`<option value="${esc(s.id)}" ${s.id===selected?'selected':''}>${esc(C.title(data().agenda.find(a=>a.id===s.agendaId)||{}))} — ${esc(data().agenda.find(a=>a.id===s.agendaId)?.date||'')}</option>`).join('')}</select></label>`;}
   function prepareHtml(d,o,sessions){
     const candidates=C.candidates(d);
-    return `<section class="card"><h3>Créer un dossier de réunion</h3><div class="j-grid"><label>Rendez-vous<select id="jAgenda">${opts(d.agenda,'Créer un rendez-vous')}</select></label><label>Type<select id="jType"><option>CODIR</option><option>CSE</option><option>CSSCT</option><option>Autre</option></select></label><label>Titre<input id="jTitle" placeholder="Titre de la réunion" maxlength="250"></label><label>Date<input id="jDate" type="date" value="${C.localDate()}"></label><label>Pilote<input id="jOwner" placeholder="À renseigner" maxlength="200"></label></div><div id="jCodirSuggestions"><h4>Sujets proposés à partir du suivi DEOS</h4><p class="muted">Choisis les sujets utiles. Les questions proposées restent à préciser avant diffusion.</p><div class="j-candidates">${candidates.map(c=>`<label class="j-candidate"><input type="checkbox" name="jCandidate" value="${esc(c.key)}"><span><strong>${esc(c.title)}</strong><small>${esc(c.reason)}</small></span></label>`).join('')||'<p>Aucun arbitrage ni retard détecté dans les données chargées. Tu peux ajouter un sujet libre.</p>'}</div></div><label id="jTopicLabel">Point à préparer<textarea id="jCustom" rows="2" placeholder="Sujet et décision attendue"></textarea></label>${button('create','Créer la préparation')}</section>${sessions.length?`<section class="card"><h3>Dossiers préparés</h3>${sessionSelect(sessions)}<div class="row-actions">${button('export','Télécharger le dossier')}${button('follow','Préparer le compte rendu')}${button('open-meeting','Ouvrir dans Agenda / Réunions')}</div><pre class="j-report">${esc(C.dossier(d,sessions.find(s=>s.id===selected)||sessions[0]))}</pre></section>`:''}`;
+    return `<section class="card"><h3>Créer un dossier de réunion</h3><div class="j-grid"><label>Rendez-vous<select id="jAgenda">${opts(d.agenda,'Créer un rendez-vous')}</select></label><label>Type<select id="jType"><option>CODIR</option><option>CSE</option><option>CSSCT</option><option>Autre</option></select></label><label>Titre<input id="jTitle" placeholder="Titre de la réunion" maxlength="250"></label><label>Date<input id="jDate" type="date" value="${C.localDate()}"></label><label>Pilote<input id="jOwner" placeholder="À renseigner" maxlength="200"></label></div><div id="jCodirSuggestions"><h4>Sujets proposés à partir du suivi DEOS</h4><p class="muted">Choisis les sujets utiles. Les questions proposées restent à préciser avant diffusion.</p><div class="j-candidates">${candidates.map(c=>`<label class="j-candidate"><input type="checkbox" name="jCandidate" value="${esc(c.key)}"><span><strong>${esc(c.title)}</strong><small>${esc(c.reason)}</small></span></label>`).join('')||'<p>Aucun arbitrage ni retard détecté dans les données chargées. Tu peux ajouter un sujet libre.</p>'}</div></div><label id="jTopicLabel">Point à préparer<textarea id="jCustom" rows="2" placeholder="Sujet et décision attendue"></textarea></label>${button('create','Créer la préparation')}</section>${sessions.length?`<section class="card"><h3>Dossiers préparés</h3>${sessionSelect(sessions)}${editPreparationHtml(d,sessions.find(s=>s.id===selected)||sessions[0])}<div class="row-actions">${button('export','Télécharger le dossier')}${button('follow','Préparer le compte rendu')}${button('open-meeting','Ouvrir dans Agenda / Réunions')}</div><pre class="j-report">${esc(C.dossier(d,sessions.find(s=>s.id===selected)||sessions[0]))}</pre></section>`:''}`;
+  }
+  function editPreparationHtml(d, prep){
+    const meeting=d.agenda.find(row=>row.id===prep.agendaId);
+    if(!meeting)return '';
+    const topics=(prep.agendaTopics||[]).map((topic,index)=>`<label>Point ${index+1}<textarea data-j-topic rows="2">${esc(topic.title||topic.text||'')}</textarea></label>`).join('');
+    return `<details><summary>Modifier la préparation</summary><label>Titre<input id="jEditTitle" value="${esc(meeting.title)}"></label><label>Date<input id="jEditDate" type="date" value="${esc(meeting.date)}"></label><label>Pilote<input id="jEditOwner" value="${esc(prep.organizer)}"></label>${topics}${button('save-preparation','Enregistrer les modifications')}</details>`;
+  }
+  async function savePreparation(){
+    const d=data(),prep=d.meetingPreparations.find(row=>row.id===selected);
+    const title=v('jEditTitle'),date=v('jEditDate');
+    const topics=[...g.document.querySelectorAll('[data-j-topic]')].map(field=>field.value.trim());
+    if(!prep || !title || !C.dateOK(date) || topics.some(topic=>!topic))throw Error('Renseigne le titre, la date et chaque point de préparation.');
+    const next={...prep,organizer:v('jEditOwner'),agendaTopics:prep.agendaTopics.map((topic,index)=>({...topic,title:topics[index],text:topics[index]}))};
+    await commit({agenda:d.agenda.map(row=>row.id===prep.agendaId?{...row,title,date}:row),meetingPreparations:d.meetingPreparations.map(row=>row.id===prep.id?next:row)});
+    render();notice('Modifications enregistrées.');
+  }
+  async function openMeeting(){
+    const d=data(),prep=d.meetingPreparations.find(row=>row.id===selected);
+    if(!prep || !d.agenda.some(row=>row.id===prep.agendaId))throw Error('Rendez-vous introuvable.');
+    if(prep.agendaTopics.some(topic=>!topic.title && topic.text)){
+      const next={...prep,agendaTopics:prep.agendaTopics.map(topic=>({...topic,title:topic.title||topic.text,expectedDecision:topic.expectedDecision||topic.question||''}))};
+      await commit({meetingPreparations:d.meetingPreparations.map(row=>row.id===prep.id?next:row)});
+    }
+    g.setView('activity');
+    g.openMeetingPreparation(prep.agendaId);
   }
   function arbitrationHtml(d){
     const rows=d.decisions.filter(x=>!x.archived&&x.jarvisArbitration);
@@ -78,7 +103,7 @@
   const handlers={'prepare-copy':async()=>{await bridge().prepareCopy();render();notice('Copie TEST prête. Les enregistrements sont disponibles.');},create,'save-arbitration':()=>saveArbitration(),'decide':()=>saveArbitration(true),'save-notes':saveNotes,preview:previewNotes,integrate,export:exportDossier,refresh:render,
     prepare:()=>{tab='prepare';render();},follow:()=>{tab='follow';render();},
     speak:()=>{if(!g.speechSynthesis||!g.SpeechSynthesisUtterance)throw Error('Lecture vocale indisponible.');g.speechSynthesis.cancel();const u=new g.SpeechSynthesisUtterance(C.overview(data()).briefing);u.lang='fr-FR';u.onerror=()=>notice('La lecture vocale a été interrompue.',true);g.speechSynthesis.speak(u);},stop:()=>g.speechSynthesis?.cancel(),
-    'open-meeting':()=>bridge().open('agenda',data().meetingPreparations.find(x=>x.id===selected)?.agendaId),'open-arbitration':()=>bridge().open('decisions',arbitration),'open-report':()=>bridge().open('documents',data().meetingPreparations.find(x=>x.id===selected)?.finalReportId)};
+    'save-preparation':savePreparation,'open-meeting':openMeeting,'open-arbitration':()=>bridge().open('decisions',arbitration),'open-report':()=>bridge().open('documents',data().meetingPreparations.find(x=>x.id===selected)?.finalReportId)};
   function selectTab(key){g.DeosJarvisDiagnostic?.("onglet "+key);if(!['prepare','arbitrate','follow','brief'].includes(key))return;tab=key;preview=null;render();g.document.getElementById('jNavigation')?.scrollIntoView?.({block:'start',behavior:'smooth'});}
   async function handleClick(el){
     g.DeosJarvisDiagnostic?.("commande "+el?.dataset?.jarvis+" occupé="+busy);
