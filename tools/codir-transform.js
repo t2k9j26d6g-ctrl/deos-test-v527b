@@ -24,11 +24,18 @@
       ids[name]=f.id; f.name=name;f.category=name;
     }
     const converted=[];
+    const resumedProjects=new Map();
     for(const [old,name] of Object.entries(themes)){
       const f=byName.get(norm(old));if(!f)throw Error("Dossier thématique introuvable : "+old);
       const id="proj-from-"+f.id;
-      if(projects.some(p=>p.id===id))throw Error("Conversion partielle détectée : "+id);
+      const existing=projects.find(p=>p.id===id);
+      if(existing && existing.migrationSourceFolderId!==f.id)throw Error("Conversion partielle détectée : "+id);
       replacement[f.id]=ids[name];convertedIds[f.id]=id;
+      if(existing){
+        resumedProjects.set(existing.id,ids[name]);
+        converted.push(existing);
+        continue;
+      }
       converted.push({...copy(f),id,clientId:id,name:f.name,objective:f.objectives||f.objective||"",context:[f.description,f.context].filter(Boolean).join("\n\n"),linkedFolders:[ids[name]],launchDate:f.launchDate||f.createdAt||"",progress:Number(f.progress||0),directorNotes:Array.isArray(f.directorNotes)?f.directorNotes:(f.directorNotes?[{id:"note-from-"+f.id,date:f.updatedAt||f.createdAt||"",content:f.directorNotes}]:[]),migrationSourceFolderId:f.id,migrationSourceFolderSnapshot:copy(f)});
     }
     const originalIds=new Set(folders.map(f=>f.id));
@@ -37,7 +44,7 @@
       const known=assignments[p.clientId||p.id]||assignments[p.id];
       const prior=p.linkedFolders||p.linkedFolderIds||(p.folderId?[p.folderId]:[]);
       const inferred=[...new Set(prior.map(mapped))];
-      const target=known?ids[known]:(inferred.length===1?inferred[0]:null);
+      const target=known?ids[known]:(inferred.length===1?inferred[0]:resumedProjects.get(p.id));
       if(!target||!Object.values(ids).includes(target))throw Error("Affectation projet à vérifier : "+p.name+" ("+p.id+")");
       p.linkedFolders=[target];
       if("linkedFolderIds" in p)p.linkedFolderIds=[target];
@@ -70,7 +77,7 @@
       if(["folder","folders","Dossier"].includes(node.sourceType)&&convertedIds[node.sourceId]){node.sourceType=node.sourceType==="folders"?"projects":"project";node.sourceId=convertedIds[node.sourceId];}
       if(["folder","folders"].includes(node.entity)&&convertedIds[node.id]){node.entity=node.entity==="folders"?"projects":"project";node.id=convertedIds[node.id];}
     }
-    data.projects.push(...converted);data.folders=folders.filter(f=>!replacement[f.id]);rewrite(data);
+    data.projects.push(...converted.filter(p=>!resumedProjects.has(p.id)));data.folders=folders.filter(f=>!replacement[f.id]);rewrite(data);
     const valid=new Set(data.folders.map(f=>f.id));
     function validate(node){
       if(Array.isArray(node)){node.forEach(validate);return;}
