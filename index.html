@@ -129,6 +129,30 @@
       </details>
     </nav>
     <button class="nav nav-settings dn-settings" data-view="settings">⚙️ Paramètres</button>
+    <template id="test-recovery-settings">
+      <section class="card">
+        <h2>Paramètres TEST</h2>
+        <p>La préparation de la copie TEST est en attente. Tu peux ouvrir les réglages Gmail de Jarvis depuis cette page.</p>
+        <details>
+          <summary>Messagerie Gmail</summary>
+          <p><a href="tools/mail-operator-test.html?v=D32-2">Ouvrir Mail Operator · Gmail en lecture seule</a></p>
+        </details>
+      </section>
+    </template>
+    <script>
+      document.querySelector('button[data-view="settings"]').addEventListener('click', event => {
+        if (!window.DeosTest || window.DeosTest.ready()) return;
+        const app = document.getElementById('app');
+        if (!app) return;
+        event.stopImmediatePropagation();
+        app.replaceChildren(document.getElementById('test-recovery-settings').content.cloneNode(true));
+        app.inert = false;
+        document.getElementById('viewTitle').textContent = 'Paramètres';
+        document.querySelectorAll('.nav').forEach(button => {
+          button.classList.toggle('active', button === event.currentTarget);
+        });
+      }, { capture: true });
+    </script>
   </aside>
 
   <main class="main">
