@@ -18427,6 +18427,65 @@ function toggleReportSection(id) {
   }
 }
 
+async function addRdpIpoMix(input) {
+  const wizard = reportWizard;
+  const status = document.getElementById("rdpIpoMixStatus");
+  const file = input.files?.[0];
+  if (!file || !wizard || !status) return;
+  try {
+    if (file.size > 250000) throw Error("Le CSV Passage IPO dépasse 250 ko.");
+    const raw = await file.text();
+    if (reportWizard !== wizard || !status.isConnected) return;
+    const source = byId("performance", wizard.sourceId);
+    const period = performancePeriodKey(source || {});
+    const [month, year] = period.split("/");
+    const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim());
+    const [title, site, start, end] = (lines.shift() || "").split(";");
+    if (title !== "Passage IPO" || !site || start !== `${year}-${month}-01` || end !== `${year}-${month}-${new Date(Number(year), Number(month), 0).getDate()}`) {
+      throw Error("Choisis un export Passage IPO couvrant exactement le mois de cette RDP.");
+    }
+    const headers = (lines.shift() || "").split(";");
+    const budgetIndex = headers.indexOf("Mix UO B");
+    const historicalIndex = headers.indexOf("Mix UO H");
+    if (headers[0] !== "Métier" || budgetIndex < 0 || historicalIndex < 0) throw Error("Colonnes Mix UO introuvables.");
+    const number = value => value?.trim() ? Number(value.replace(",", ".")) : NaN;
+    const rows = [];
+    let total;
+    for (const line of lines) {
+      const cells = line.split(";");
+      const row = { label: cells[0], budget: number(cells[budgetIndex]), historical: number(cells[historicalIndex]) };
+      if (!row.label || !Number.isFinite(row.budget) || !Number.isFinite(row.historical)) throw Error("Valeur Mix UO illisible.");
+      if (row.label === "TOTAL") { total = row; break; }
+      if (row.budget || row.historical) rows.push(row);
+    }
+    if (!total) throw Error("Ligne TOTAL introuvable.");
+    const metrics = { RECEPTION: "activity.uo_reception", CARISTE: "activity.uo_manutention", CHARGEMENT: "activity.uo_chargement" };
+    const fmt = value => value.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+    const body = [
+      `${site} · ${period} · Source : ${file.name}, colonnes Mix UO B et Mix UO H.`,
+      `Effet mix total : ${fmt(total.budget)} h vs budget | ${fmt(total.historical)} h vs historique.`,
+      ...rows.sort((a, b) => Math.abs(b.budget) - Math.abs(a.budget)).map(row => {
+        const metric = metrics[row.label] ? getPreferredPerformanceValue(metrics[row.label], period) : null;
+        const available = metric?.source === "SUIVI_GA" && perfHas(metric.value);
+        const delta = (reference, label) => perfHas(reference) ? ` · écart ${label} ${fmt(Number(metric.value) - Number(reference))}` : "";
+        return `- ${row.label} : ${fmt(row.budget)} h vs budget | ${fmt(row.historical)} h vs historique${available ? ` | Suivi GA : ${fmt(Number(metric.value))} ${metric.unit || "UO"}${delta(metric.budget, "budget")}${delta(metric.historical, "historique")}` : " | Volume Suivi GA à rapprocher"}`;
+      }),
+      "Les écarts Mix UO sont exprimés en équivalent heures. Les volumes Suivi GA donnent le contexte d’activité."
+    ].join("\n");
+    reportReadCurrent();
+    const id = "rdp-ipo-mix";
+    const section = { id, title: "Mix UO par métier · Passage IPO et Suivi GA", body };
+    const existing = wizard.sections.findIndex(row => row.id === id);
+    if (existing < 0) wizard.sections.push(section);
+    else wizard.sections[existing] = section;
+    renderReportWizard();
+  } catch (error) {
+    if (status.isConnected) status.textContent = error.message;
+  } finally {
+    input.value = "";
+  }
+}
+
 function reportDocumentAnalysisControls() {
   const source = byId("performance", reportWizard.sourceId);
   const period = performancePeriodKey(source || {});
@@ -18528,6 +18587,7 @@ function reportPreviewStep() {
       <input id="rwAuthor" value="${esc(reportWizard.author || identityName())}" placeholder="Auteur">
       <select id="rwStatus"><option ${reportWizard.status === "Brouillon" ? "selected" : ""}>Brouillon</option><option ${reportWizard.status === "Validé" ? "selected" : ""}>Validé</option></select>
     </div>
+    ${isMonthlyRdp ? `<div class="card"><label>Rapprocher le mix UO · CSV Passage IPO<input type="file" accept=".csv" onchange="addRdpIpoMix(this)"></label><p id="rdpIpoMixStatus" role="status"></p></div>` : ""}
     ${isMonthlyRdp ? reportDocumentAnalysisControls() : ""}
     ${sections}
     <div class="row-actions" style="margin:16px 0 4px;padding:10px;border:1px solid #e2e8f0;border-radius:12px;background:#fff">
