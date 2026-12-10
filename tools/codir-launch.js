@@ -11,6 +11,11 @@
       if (button?.getAttribute('onclick') !== "setAgendaFilter('today')") return;
       document.querySelector('.cockpit-rightpanel')?.scrollIntoView({block: 'start'});
     });
+    script.onload = () => {
+      const mail = document.createElement('script');
+      mail.src = 'tools/cockpit-mail-brief.js?v=1';
+      document.body.appendChild(mail);
+    };
     document.body.appendChild(script);
   }catch(error){
     console.error('[DEOS TEST startup]',error);
