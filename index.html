@@ -132,7 +132,10 @@
     <template id="test-recovery-settings">
       <section class="card">
         <h2>Paramètres TEST</h2>
-        <p>La préparation de la copie TEST est en attente. Tu peux ouvrir les réglages Gmail de Jarvis depuis cette page.</p>
+        <p>La préparation de la copie TEST est en attente. Le contrôle serveur reste disponible sans lancer de synchronisation.</p>
+        <label>Identifiant du projet <input id="testRemoteReadProject" type="text" maxlength="100" autocomplete="off"></label>
+        <button id="testRemoteReadButton" class="secondary" type="button">Vérifier la lecture distante de TEST</button>
+        <p id="testRemoteReadResult" role="status" aria-live="polite"></p>
         <details>
           <summary>Messagerie Gmail</summary>
           <p><a href="tools/mail-operator-test.html?v=D32-3">Ouvrir Mail Operator · Gmail en lecture seule</a></p>
@@ -141,11 +144,29 @@
     </template>
     <script>
       document.querySelector('button[data-view="settings"]').addEventListener('click', event => {
-        if (!window.DeosTest || window.DeosTest.ready()) return;
+        if (!window.DeosTest) return;
+        if (window.DeosTest.ready()) {
+          queueMicrotask(() => {
+            const app = document.getElementById('app');
+            if (document.getElementById('viewTitle')?.textContent !== 'Paramètres' ||
+                !app || document.getElementById('testRemoteReadButton')) return;
+            const section = document.getElementById('test-recovery-settings').content.cloneNode(true);
+            section.querySelector('h2').textContent = 'Diagnostic Atlas · TEST';
+            section.querySelector('p').textContent = 'Contrôle serveur sans lancer de synchronisation.';
+            section.querySelector('details').remove();
+            app.appendChild(section);
+            document.getElementById('testRemoteReadButton').addEventListener('click', () => window.checkCodirTestRemoteRead());
+          });
+          return;
+        }
         const app = document.getElementById('app');
         if (!app) return;
         event.stopImmediatePropagation();
         app.replaceChildren(document.getElementById('test-recovery-settings').content.cloneNode(true));
+        document.getElementById('testRemoteReadButton').addEventListener('click', () => {
+          if (typeof window.checkCodirTestRemoteRead === 'function') window.checkCodirTestRemoteRead();
+          else document.getElementById('testRemoteReadResult').textContent = 'Diagnostic indisponible : application pas encore chargée.';
+        });
         app.inert = false;
         document.getElementById('viewTitle').textContent = 'Paramètres';
         document.querySelectorAll('.nav').forEach(button => {
@@ -184,6 +205,7 @@
   <script src="tools/comdir-med.js?v=288"></script>
   <script src="tools/codir-jarvis.js?v=292"></script>
   <script src="tools/grouped-navigation.js?v=29"></script>
+  <script src="tools/codir-atlas-read.js?v=1"></script>
   <script src="tools/codir-launch.js?v=32-startup2"></script>
 </body>
 </html>

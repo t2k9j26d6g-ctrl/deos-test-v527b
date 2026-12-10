@@ -63,10 +63,12 @@ const cached=storage();for(const [e,v] of Object.entries(source))cached.setItem(
 const recovered=await harness(cached,true);await vm.runInContext('prepareCodirTestCopy({localOnly:true})',recovered.c);assert.equal(recovered.getCalls(),0);assert.equal(recovered.state.folders.length,6);assert.equal(recovered.state.projects.length,54);assert(recovered.integration.DeosTest.ready());assert.equal(JSON.parse(cached.getItem('deos_folders')).length,13);
 // Launcher must not execute app.js before IndexedDB has hydrated repositories.
 let resolveLoad;const waitLoad=new Promise(r=>{resolveLoad=r}),scripts=[];
-const launchContext={window:{DeosTest:{loaded:waitLoad}},document:{createElement:()=>({}),body:{appendChild:s=>{scripts.push(s);s.onload?.();}},getElementById:()=>({})},console};
+const launchContext={window:{DeosTest:{loaded:waitLoad}},document:{createElement:()=>({}),body:{appendChild:s=>{scripts.push(s);s.onload?.();}},getElementById:()=>({}),addEventListener:()=>{}},console};
 const launched=vm.runInNewContext(fs.readFileSync('tools/codir-launch.js','utf8'),launchContext);
-assert.equal(scripts.length,0);resolveLoad();await launched;assert.equal(scripts.length,2);assert.equal(scripts[0].src,'tools/safeguard.js?v=27.3');const [, release] = fs.readFileSync('index.html','utf8').match(/<title>DEOS V5[.]30-(D[0-9]+)-TEST<[/]title>/);
-assert.equal(scripts[1].src, 'app.js?v=530' + release + '-TEST');
+assert.equal(scripts.length,0);resolveLoad();await launched;assert.equal(scripts.length,3);assert.equal(scripts[0].src,'tools/safeguard.js?v=27.3');const [, release] = fs.readFileSync('index.html','utf8').match(/<title>DEOS V5[.]30-(D[0-9]+)-TEST<[/]title>/);
+assert.equal(new URL(scripts[1].src,'https://example.test/').pathname,'/app.js');
+assert(new URL(scripts[1].src,'https://example.test/').searchParams.get('v').startsWith('530'+release+'-TEST'));
+assert.equal(new URL(scripts[2].src,'https://example.test/').pathname,'/tools/cockpit-mail-brief.js');
 console.log('PASS: migration, références, archives, source inchangée, IndexedDB durable, 6 Mo malgré quota localStorage, démarrage concurrent et récupération D26 sans réseau.');
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
