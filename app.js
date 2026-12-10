@@ -5208,6 +5208,17 @@ function getCockpitDirectionBuckets() {
     else if (delta !== null && delta <= 7) propose("pilot", "priorities", p, "Échéance proche", p.due);
     else propose("follow", "priorities", p, "Priorité active", p.due);
   });
+  const mailBuckets = { decide: "arbitrate", delegate: "pilot", waiting: "follow" };
+  for (const row of mailPilotRows()) {
+    if (mailPilotClosed(row)) continue;
+    const category = row.item.mailPilot.category;
+    const bucket = mailBuckets[category];
+    if (!bucket) continue;
+    for (let i = proposals.length - 1; i >= 0; i--) {
+      if (proposals[i].entity === row.type && proposals[i].id === row.item.id) proposals.splice(i, 1);
+    }
+    propose(bucket, row.type, row.item, "Mail · " + mailPilotCategoryLabel(category), row.item.due || row.item.reviewDate);
+  }
   // Un seul affichage par intitulé normalisé, même si le sujet existe dans plusieurs modules.
   // Priorité au niveau le plus critique, puis à l'échéance la plus ancienne.
   const weight = { arbitrate: 0, pilot: 1, follow: 2 };
@@ -5246,7 +5257,7 @@ function renderCockpit() {
   const identityLine = `${identity.siteName || identityDefaults.siteName} · ${identityName()} · ${today()} · S${week}`;
 
   appHtml(`
-    <div id="medReminder">${window.DeosMed?.html() || ""}</div>
+    ${window.DeosMed ? `<details class="card"><summary><strong>COMDIR Méditerranée</strong></summary><div id="medReminder">${window.DeosMed.html()}</div></details>` : ""}
     <div class="card hero cockpit-header-card">
       <div class="cockpit-header-main">
         <div>
