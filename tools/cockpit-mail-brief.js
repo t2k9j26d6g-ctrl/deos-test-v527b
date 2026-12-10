@@ -40,5 +40,17 @@
     return column.replace(/<\/section>\s*$/, `<details><summary>Mails du brief (${mails.length + linkedCards.length})</summary>${links.join("")}${suggestions.join("")}</details></section>`);
   };
 
+  const baseRenderCockpit = renderCockpit;
+  renderCockpit = function () {
+    baseRenderCockpit();
+    const heading = document.querySelector(".deos-direction-column")?.parentElement;
+    if (!heading) return;
+    const date = mailBriefDocuments()[0]?.mailBrief.date;
+    const status = document.createElement("p");
+    status.className = "muted";
+    status.textContent = date ? "Dernier brief importé : " + date : "Aucun brief importé";
+    heading.before(status);
+  };
+
   if (currentView === "cockpit") renderCockpit();
 })();
