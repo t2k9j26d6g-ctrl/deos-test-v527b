@@ -2357,7 +2357,13 @@ async function prepareCodirTestCopy(options = {}) {
     setDeosStartupStatus("");
     if (!options.localOnly) setView(currentView || "folders");
   })();
-  try { return await codirTestCopyPromise; } finally { codirTestCopyPromise = null; }
+  try {
+    return await codirTestCopyPromise;
+  } finally {
+    codirTestCopyPromise = null;
+    const app = document.getElementById("app");
+    if (app) app.inert = false;
+  }
 }
 
 async function init() {
@@ -2450,7 +2456,14 @@ async function init() {
   setDeosStartupStatus("Données locales chargées. Connexion distante en cours ; la synchronisation n'est pas encore confirmée.");
   try {
     await initializeRemoteServices({ silent: true });
-    if(window.DeosTest)await prepareCodirTestCopy();
+    if (window.DeosTest) {
+      try {
+        await prepareCodirTestCopy();
+      } catch (error) {
+        reportCodirTestError(error);
+        return;
+      }
+    }
     initializeLinksHybridSync({ skipAutoSync: false });
     initializeActionsHybridSync({ skipAutoSync: false });
     initializeProjectsHybridSync({ skipAutoSync: false });
