@@ -40,17 +40,32 @@
     }
     const originalIds=new Set(folders.map(f=>f.id));
     const mapped=id=>replacement[id]||id;
+    const assignedFolders=new Set(Object.values(ids));
+    const preservedProjects=new Set();
+    const folderFields=["linkedFolders","linkedFolderIds","folderId","linkedFolderId"];
     for(const p of projects){
-      const known=assignments[p.clientId||p.id]||assignments[p.id];
-      const prior=p.linkedFolders||p.linkedFolderIds||(p.folderId?[p.folderId]:[]);
-      const inferred=[...new Set(prior.map(mapped))];
-      const target=known?ids[known]:(inferred.length===1?inferred[0]:resumedProjects.get(p.id));
-      // Keep the original links for this TEST project until its assignment is confirmed.
-      if (!known && p.id === "proj-mxga2iog-oxjgb") continue;
-      if(!target||!Object.values(ids).includes(target))throw Error("Affectation projet à vérifier : "+p.name+" ("+p.id+")");
+      const known=[p.clientId,p.id].find(key=>key && Object.hasOwn(assignments,key));
+      const target=known?ids[assignments[known]]:resumedProjects.get(p.id);
+      if(!known&&!target){
+        // No approved assignment: only carry forward links as they are, or no link.
+        // Never pick one of several links, infer a new destination, or drop a legacy link.
+        const refs=[];
+        for (const key of folderFields){
+          const value=p[key];
+          if (value==null||value==="")continue;
+          const values=key.endsWith("s")?(Array.isArray(value)?value:[null]):[value];
+          refs.push(...values);
+        }
+        if(refs.every(id=>assignedFolders.has(id))){
+          preservedProjects.add(p);
+          continue;
+        }
+      }
+      if(!target||!assignedFolders.has(target))throw Error("Affectation projet à vérifier : "+p.name+" ("+p.id+")");
       p.linkedFolders=[target];
       if("linkedFolderIds" in p)p.linkedFolderIds=[target];
       if("folderId" in p)p.folderId=target;
+      if("linkedFolderId" in p)p.linkedFolderId=target;
     }
     // Preserve thematic membership in both directions, as well as its new CODIR folder.
     for(const [entity,items] of Object.entries(data)){
@@ -71,7 +86,7 @@
       if(Array.isArray(node)){node.forEach(rewrite);return;}
       if(!node||typeof node!=="object")return;
       for(const [key,val] of Object.entries(node)){
-        if(key==="migrationSourceFolderSnapshot")continue;
+        if(key==="migrationSourceFolderSnapshot"||(preservedProjects.has(node)&&folderFields.includes(key)))continue;
         if(["linkedFolders","linkedFolderIds"].includes(key)&&Array.isArray(val))node[key]=[...new Set(val.map(mapped))];
         else if(["folderId","linkedFolderId"].includes(key)&&typeof val==="string")node[key]=mapped(val);
         else rewrite(val);

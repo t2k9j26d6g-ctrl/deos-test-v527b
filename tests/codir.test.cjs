@@ -20,7 +20,20 @@ assert.equal(out.data.projects.find(p=>p.id==='proj-from-f6').deadline,'2026-12-
 assert.equal(out.data.activity[0].sourceType,'projects');assert.equal(out.data.activity[0].sourceId,'proj-from-f6');
 assert.equal(JSON.stringify(transform(out.data,ctx.DeosCodirAssignments).data),JSON.stringify(out.data));
 assert.throws(()=>transform({...source,folders:source.folders.slice(1)},ctx.DeosCodirAssignments));
-assert.throws(()=>transform({...source,projects:[...source.projects,{id:'unknown',name:'Unknown'}]},ctx.DeosCodirAssignments));
+// TEST copy preserves existing unapproved projects without guessing or dropping their links.
+const unassigned={id:'mock-unassigned',name:'Projet fictif sans dossier',directorNotes:[{id:'note-test',content:'Conserver'}],linkedActions:['a1']};
+const multiple={id:'mock-multi',name:'Projet fictif, deux dossiers valides',linkedFolders:['f0','f1'],linkedFolderIds:['f0','f1'],linkedActions:['a1']};
+const holdSource={...source,projects:[...source.projects,unassigned,multiple]};
+const holdBefore=JSON.stringify(holdSource);
+const held=transform(holdSource,ctx.DeosCodirAssignments);
+for (const project of [unassigned,multiple]) assert.deepEqual(plain(held.data.projects.find(p=>p.id===project.id)),project);
+assert.equal(JSON.stringify(holdSource),holdBefore);
+for (const candidate of [
+ {...multiple,linkedFolders:['f0','f6']},
+ {...multiple,linkedFolderIds:['missing']},
+ {...multiple,linkedFolderId:'missing'},
+ {...multiple,linkedFolders:'f0'}
+]) assert.throws(()=>transform({...source,projects:[...source.projects,candidate]},ctx.DeosCodirAssignments),/Affectation projet à vérifier/);
 const newer=plain(source);newer.projects.push({id:'new',name:'Nouveau',linkedFolders:['f0']});assert.equal(transform(newer,ctx.DeosCodirAssignments).data.projects.length,55);
 // The spelling in the plan and in the real export are both accepted.
 const spelling=plain(source);spelling.folders[7].name=spelling.folders[7].name.replace('pointage','pointages');assert.equal(transform(spelling,ctx.DeosCodirAssignments).data.folders.length,6);
@@ -49,14 +62,21 @@ await test.commit(source,large,{folders:'deos_folders',projects:'deos_projects',
 const app=fs.readFileSync('app.js','utf8');
 const bootstrap=app.slice(app.indexOf('let codirTestCopyPromise = null;'),app.indexOf('\nasync function init() {'));
 const entities=Object.keys(source),keys=Object.fromEntries(entities.map(x=>[x,'deos_'+x]));
-async function harness(native,fail=false){
+async function harness(native,fail=false,remote=source){
  const integration=await runtime('/deos-test-v527b/',native),state={};let calls=0;
- const adapter={};for(const [e,m,p] of [['folders','listFolders','folder'],['projects','listProjects','project'],['actions','listActions','action'],['managers','listManagers','manager'],['decisions','listDecisions','decision'],['documents','listDocuments','document'],['links','listLinks','link']])adapter[m]=async()=>{calls++;if(fail)throw Error('Source unavailable');return (source[e]||[]).map(x=>({clientId:x.id,[p]:{...x,id:'server-uuid-must-not-win'}}))};
+ const adapter={};for(const [e,m,p] of [['folders','listFolders','folder'],['projects','listProjects','project'],['actions','listActions','action'],['managers','listManagers','manager'],['decisions','listDecisions','decision'],['documents','listDocuments','document'],['links','listLinks','link']])adapter[m]=async()=>{calls++;if(fail)throw Error('Source unavailable');return (remote[e]||[]).map(x=>({clientId:x.id,[p]:{...x,id:'server-uuid-must-not-win'}}))};
  const c={upgradeIsolatedDirection:async()=>{},window:{DeosTest:integration.DeosTest,DeosCodir:ctx.DeosCodir,DeosCodirAssignments:ctx.DeosCodirAssignments},entities,DEOS_STORAGE_KEYS:keys,state,deosRemoteAuthService:{isAuthenticated:()=>true},deosRemoteRuntime:{workspace:{id:'source'}},deosRemoteAdapter:adapter,withRemoteTimeout:p=>p,document:{getElementById:()=>({})},setDeosStartupStatus:()=>{},setView:()=>{},currentView:'folders',normalizeCollection:(_n,x)=>x,isPrioritySyncTransportDocument:()=>false,isJournalSyncTransportDocument:()=>false,console};
  vm.createContext(c);vm.runInContext(bootstrap,c);return {c,state,getCalls:()=>calls,integration};
 }
 const cold=storage();cold.setItem('deos_folders','[]');const h=await harness(cold);
 await vm.runInContext('Promise.all([prepareCodirTestCopy(),prepareCodirTestCopy()])',h.c);assert.equal(h.getCalls(),7);assert.equal(h.state.folders.length,6);assert.equal(h.state.projects.length,54);
+// Cold boot, remote stub: preserve both an unassigned project and multiple confirmed links.
+const startupStore=storage();startupStore.setItem('deos_folders','[]');
+const coldWithUnknown=await harness(startupStore,false,holdSource);
+await vm.runInContext('prepareCodirTestCopy()',coldWithUnknown.c);
+assert(coldWithUnknown.integration.DeosTest.ready());assert.equal(coldWithUnknown.getCalls(),7);
+for (const project of [unassigned,multiple]) assert.deepEqual(plain(coldWithUnknown.state.projects.find(p=>p.id===project.id)),project);
+assert.equal(JSON.stringify(holdSource),holdBefore);assert.equal(startupStore.getItem('deos_folders'),'[]');
 h.state.projects[0].name='Modification TEST';await vm.runInContext('prepareCodirTestCopy()',h.c);assert.equal(h.state.projects[0].name,'Modification TEST');assert.equal(h.getCalls(),7);
 // Regression: D26 unready empty namespace + valid old cache + every remote request failing.
 const cached=storage();for(const [e,v] of Object.entries(source))cached.setItem('deos_'+e,JSON.stringify(v));cached.setItem('deos_codir_test_v1',JSON.stringify({ready:false,values:{deos_folders:'[]',deos_projects:'[]'}}));
