@@ -5257,12 +5257,12 @@ function renderCockpit() {
   const identityLine = `${identity.siteName || identityDefaults.siteName} · ${identityName()} · ${today()} · S${week}`;
 
   appHtml(`
-    ${window.DeosMed ? `<details class="card"><summary><strong>COMDIR Méditerranée</strong></summary><div id="medReminder">${window.DeosMed.html()}</div></details>` : ""}
-    <div class="card hero cockpit-header-card">
+
+    <div class="card hero cockpit-header-card" style="padding:8px 14px;min-height:0">
       <div class="cockpit-header-main">
         <div>
-          <h2>Cockpit décisionnel</h2>
-          <p class="muted">${esc(identityLine)}</p>
+          <h2 style="margin:0 0 4px">Cockpit décisionnel</h2>
+          <p class="muted" style="margin:0">${esc(identityLine)}</p>
         </div>
         <div class="row-actions cockpit-header-actions">
           <button class="action" type="button" onclick="openCockpitQuickCreate('priority')">Nouvelle priorité</button>
@@ -5272,22 +5272,23 @@ function renderCockpit() {
       </div>
     </div>
 
-    <div class="card cockpit-metrics-row">
+    <div class="card deos-direction-card">
+      <div class="row"><h2>Vue de direction · Synthèse des sujets</h2><span class="muted">Automatique · aucune saisie supplémentaire</span></div>
+      <div class="cockpit-metrics-row" style="margin:0 0 12px;padding:0">
       ${cockpitMetricCard("Rendez-vous aujourd'hui", metrics.todayMeetings, "DEOS + Google", "setAgendaFilter('today')")}
       ${cockpitMetricCard("Actions en retard", metrics.overdueActions, "Actions non terminees", "setView('actions')")}
       ${cockpitMetricCard("Decisions a suivre", metrics.decisionsToTrack, "Statuts non appliques", "setView('decisions')")}
       ${cockpitMetricCard("Projets a risque", metrics.riskyProjects, "Risque explicite ou retard", "setView('projects')")}
       ${cockpitMetricCard("Priorites actives", metrics.activePriorities, "Priorites non terminees", "setView('priorities')")}
     </div>
-
-    <div class="card deos-direction-card">
-      <div class="row"><h2>Vue de direction · Synthèse des sujets</h2><span class="muted">Automatique · aucune saisie supplémentaire</span></div>
       <div class="deos-direction-grid">
         ${cockpitDirectionBucketHtml("🔴 À arbitrer", "arbitrate", directionBuckets.arbitrate)}
         ${cockpitDirectionBucketHtml("🟠 À piloter", "pilot", directionBuckets.pilot)}
         ${cockpitDirectionBucketHtml("🟢 À suivre", "follow", directionBuckets.follow)}
       </div>
     </div>
+
+    ${window.DeosMed ? `<details class="card"><summary><strong>COMDIR Méditerranée</strong></summary><div id="medReminder">${window.DeosMed.html()}</div></details>` : ""}
 
     <div class="card cockpit-notes cockpit-notes-top">
       <div class="row"><h2>Notes à traiter (${pendingNotesAll.length})</h2><button class="secondary" type="button" onclick="journalNoteFilter='todo';setView('journal')">Voir toutes les notes</button></div>
