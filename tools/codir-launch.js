@@ -13,7 +13,7 @@
     });
     script.onload = () => {
       const mail = document.createElement('script');
-      mail.src = 'tools/cockpit-mail-brief.js?v=1';
+      mail.src = 'tools/cockpit-mail-brief.js?v=2';
       document.body.appendChild(mail);
     };
     document.body.appendChild(script);
