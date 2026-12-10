@@ -145,20 +145,7 @@
     <script>
       document.querySelector('button[data-view="settings"]').addEventListener('click', event => {
         if (!window.DeosTest) return;
-        if (window.DeosTest.ready()) {
-          queueMicrotask(() => {
-            const app = document.getElementById('app');
-            if (document.getElementById('viewTitle')?.textContent !== 'Paramètres' ||
-                !app || document.getElementById('testRemoteReadButton')) return;
-            const section = document.getElementById('test-recovery-settings').content.cloneNode(true);
-            section.querySelector('h2').textContent = 'Diagnostic Atlas · TEST';
-            section.querySelector('p').textContent = 'Contrôle serveur sans lancer de synchronisation.';
-            section.querySelector('details').remove();
-            app.appendChild(section);
-            document.getElementById('testRemoteReadButton').addEventListener('click', () => window.checkCodirTestRemoteRead());
-          });
-          return;
-        }
+        if (window.DeosTest.ready()) return;
         const app = document.getElementById('app');
         if (!app) return;
         event.stopImmediatePropagation();
@@ -206,7 +193,7 @@
   <script src="tools/codir-jarvis.js?v=292"></script>
   <script src="tools/grouped-navigation.js?v=29"></script>
   <script src="tools/codir-atlas-read.js?v=1"></script>
-  <script src="tools/codir-launch.js?v=32-startup2"></script>
+  <script src="tools/codir-launch.js?v=32-atlas-diagnostic2"></script>
 </body>
 </html>
 

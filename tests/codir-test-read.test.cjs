@@ -97,3 +97,23 @@ test('Un identifiant invalide ne déclenche aucun appel',async t=>{
   const h=harness({projectId:'../autre'});t.after(h.close);
   assert.match(await h.run(),/identifiant de projet valide/);assert.deepEqual(h.calls,[]);
 });
+
+test('Copie prête : le diagnostic fait partie du rendu régénéré et ne donne aucun bouton de synchronisation', async t=>{
+  const code=fs.readFileSync('app.js','utf8');
+  const render=code.match(/function renderMultiDeviceSyncSettingsCardHtml\(\) \{[\s\S]*?\n\}/)[0];
+  const dom=new JSDOM('<div id="app"></div>',{runScripts:'dangerously'});
+  t.after(()=>dom.window.close());
+  const w=dom.window;
+  w.DeosTest={ready:()=>true};
+  w.checkCodirTestRemoteRead=()=>calls++;
+  let calls=0;
+  vm.runInContext(render,dom.getInternalVMContext());
+  const app=w.document.querySelector('#app');
+  for(let i=0;i<2;i++){
+    app.innerHTML=w.renderMultiDeviceSyncSettingsCardHtml();
+    assert.equal(app.querySelectorAll('#testRemoteReadButton').length,1);
+    assert.equal(app.querySelectorAll('button').length,1);
+    app.querySelector('#testRemoteReadButton').click();
+  }
+  assert.equal(calls,2);
+});

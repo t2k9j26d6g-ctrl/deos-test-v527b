@@ -25939,7 +25939,7 @@ function multiDeviceSyncSummary() {
 }
 
 function renderMultiDeviceSyncSettingsCardHtml() {
-  if(window.DeosTest)return `<div class="card"><h2>Copie TEST indépendante</h2><p>Les fonctions sont au même niveau que PROD. Cette copie TEST ne se synchronise pas entre PC et iPad. Les modifications restent locales.</p></div>`;
+  if(window.DeosTest)return `<div id="multiDeviceSyncSettingsCard" class="card"><h2>Copie TEST indépendante</h2><p>Cette copie TEST ne se synchronise pas entre PC et iPad. Les modifications restent locales.</p><section aria-label="Diagnostic Atlas · TEST"><h3>Diagnostic Atlas · TEST</h3><p>Lecture serveur sans synchronisation. Ne contrôle pas les doublons.</p><label>Identifiant du projet <input id="testRemoteReadProject" type="text" maxlength="100" autocomplete="off"></label> <button id="testRemoteReadButton" class="secondary" type="button" onclick="window.checkCodirTestRemoteRead()">Vérifier la lecture distante de TEST</button><p id="testRemoteReadResult" role="status" aria-live="polite"></p></section></div>`;
   const connected = multiDeviceConnected();
   const summary = multiDeviceSyncSummary();
   const labelMap = { links:"Liens", actions:"Actions", projects:"Projets", folders:"Dossiers", managers:"Managers", decisions:"Décisions", documents:"Documents" };
