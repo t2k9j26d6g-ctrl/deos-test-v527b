@@ -45,6 +45,8 @@
       const prior=p.linkedFolders||p.linkedFolderIds||(p.folderId?[p.folderId]:[]);
       const inferred=[...new Set(prior.map(mapped))];
       const target=known?ids[known]:(inferred.length===1?inferred[0]:resumedProjects.get(p.id));
+      // Keep the original links for this TEST project until its assignment is confirmed.
+      if (!known && p.id === "proj-mxga2iog-oxjgb") continue;
       if(!target||!Object.values(ids).includes(target))throw Error("Affectation projet à vérifier : "+p.name+" ("+p.id+")");
       p.linkedFolders=[target];
       if("linkedFolderIds" in p)p.linkedFolderIds=[target];
