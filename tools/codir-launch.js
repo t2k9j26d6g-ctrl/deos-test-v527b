@@ -6,6 +6,11 @@
     await new Promise((resolve,reject)=>{safety.onload=resolve;safety.onerror=reject;document.body.appendChild(safety);});
     const script=document.createElement('script');script.src='app.js?v=530D32-TEST-cockpit2';
     script.onerror=()=>{document.getElementById('app').textContent='Chargement de DEOS interrompu. Les données existantes sont conservées.';};
+    document.addEventListener('click', event => {
+      const button = event.target.closest?.('.cockpit-metric');
+      if (button?.getAttribute('onclick') !== "setAgendaFilter('today')") return;
+      document.querySelector('.cockpit-rightpanel')?.scrollIntoView({block: 'start'});
+    });
     document.body.appendChild(script);
   }catch(error){
     console.error('[DEOS TEST startup]',error);
