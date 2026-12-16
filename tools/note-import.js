@@ -59,26 +59,48 @@ function open(){
  return ''
  }
  // No storage, credentials or application access for the OCR engine.
+ let incomplete=false;
  async function engine(){
  const {file,mimeType}=binary;
  const frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
  const work=async function(){
  const send=(kind,value)=>parent.postMessage({kind,value},'*');
  const cdn='https://cdn.jsdelivr.net/npm/';
- let model,proc,lib;
+ let model,proc,lib,completed=[];
+ const progress=(value)=>send('progress',value);
+ const report=tag=>{let last=-1;return e=>{
+ if(e.status==='progress'&&Number.isFinite(e.progress)){
+ const n=Math.floor(e.progress);if(n!==last){last=n;progress(tag+' • '+e.file.split('/').pop().split('_')[0]+' '+n+' %')}
+ }else if(e.status==='done')progress(tag+' • composant chargé')
+ }};
  async function read(image){
  if(!model){
  send('progress','Chargement du moteur visuel…');
  lib=await import(cdn+'@huggingface/transformers@3.7.2/dist/transformers.min.js');
  lib.env.allowLocalModels=false;lib.env.useBrowserCache=false;lib.env.backends.onnx.wasm.numThreads=1;
  const id='onnx-community/Florence-2-base-ft';
- proc=await lib.AutoProcessor.from_pretrained(id);
- model=await lib.Florence2ForConditionalGeneration.from_pretrained(id,{device:'wasm',dtype:'q8',progress_callback:e=>{if(e.status==='progress'&&Number.isFinite(e.progress))send('progress','Chargement des composants • '+e.file.split('/').pop().split('_')[0]+' '+Math.round(e.progress)+' %')}});
+ proc=await lib.AutoProcessor.from_pretrained(id,{progress_callback:report('Préparation')});
+ model=await lib.Florence2ForConditionalGeneration.from_pretrained(id,{device:'wasm',dtype:'q8',progress_callback:report('Téléchargement')});
  }
  send('progress','Lecture sur cet appareil…');
  const img=await lib.RawImage.fromBlob(image);
  const task='<OCR_WITH_REGION>',input=await proc(img,proc.construct_prompts(task));
- const ids=await model.generate({...input,max_new_tokens:1200,num_beams:1,do_sample:false});
+ const tokens=[];let first=true,last=0;
+ const streamer={put(batch){
+ if(first){first=false;return}
+ for(const tok of batch[0])tokens.push(tok);
+ const now=Date.now();
+ if(now-last>1500||tokens.length%30===0){
+ last=now;progress('Reconnaissance • '+tokens.length+' unités lues');
+ try{
+ const raw=proc.batch_decode([tokens],{skip_special_tokens:false})[0];
+ const preview=raw.replace(/(?:<loc_\d+>)+/g,'\n').replace(/<[^>]*>?/g,'').trim();
+ if(preview)send('partial',[...completed,preview].join('\n'))
+ }catch{}
+ }
+ },end(){}};
+ const ids=await model.generate({...input,streamer,max_new_tokens:1200,num_beams:1,do_sample:false});
+ if(tokens.length>=1200)send('truncated',true);
  const result=proc.post_process_generation(proc.batch_decode(ids,{skip_special_tokens:false})[0],task,img.size)[task];
  if(Array.isArray(result?.labels))return result.labels.join('\n');
  if(Array.isArray(result))return result.map(x=>x.text||x.label||'').join('\n');
@@ -93,7 +115,7 @@ function open(){
  const pdf=await import(base+'pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs';
  const doc=await pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
  if(doc.numPages>10){send('error','PDF de plus de 10 pages. Sélectionnez les pages utiles.');return}
- let text=[];
+ let text=completed;
  for(let n=1;n<=doc.numPages;n++){
  send('progress','Page '+n+' sur '+doc.numPages);
  const page=await doc.getPage(n),v=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(2,1800/Math.max(v.width,v.height))});
@@ -101,7 +123,7 @@ function open(){
  await page.render({canvasContext:c.getContext('2d'),viewport}).promise;
  const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));send('page',blob);
  const raw=(await page.getTextContent()).items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').trim();
- text.push(raw.length>=50?raw:(await read(blob)||raw||'[illisible]'))
+ text.push(raw.length>=50?raw:(await read(blob)||raw||'[illisible]'));send('partial',text.join('\n'))
  }
  send('done',text.join('\n'))
  }catch(err){send('error','Lecture locale interrompue. Vérifiez le réseau, la mémoire et l’accès à Hugging Face et jsDelivr. '+String(err.message).slice(0,110))}
@@ -109,18 +131,31 @@ function open(){
  };
  frame.srcdoc='<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'wasm-unsafe-eval\' https://cdn.jsdelivr.net blob:; worker-src blob:; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co blob:; img-src blob: data:"><script>('+work.toString()+')()</script>';
  return new Promise((ok,no)=>{
- const end=(error,t)=>{clearTimeout(timer);window.removeEventListener('message',on);frame.remove();cancelRead=null;error?no(Error(error)):ok(t)};
- const timer=setTimeout(()=>end('Lecture trop longue. Réessayez avec une seule page.'),360000);
- cancelRead=()=>end('Lecture annulée.');
+ let timer,finished=false,partial='',stage='Initialisation du lecteur',stamp=Date.now();
+ const start=Date.now();
+ const end=(error,t)=>{if(finished)return;finished=true;clearTimeout(timer);clearInterval(clock);window.removeEventListener('message',on);frame.remove();cancelRead=null;error?no(Error(error)):ok(t)};
+ const clock=setInterval(()=>msg(stage+' • '+Math.floor((Date.now()-start)/1000)+' s'+(Date.now()-stamp>30000?' • en attente de progression':'')),1000);
+ function refresh(){
+ clearTimeout(timer);stamp=Date.now();
+ timer=setTimeout(()=>{
+ const why=stage+' • Aucune progression depuis 3 min. ';
+ if(partial){incomplete=true;end(null,partial)}
+ else end(why+(/chargement|préparation|initialisation/i.test(stage)?'Vérifiez que le réseau autorise Hugging Face et jsDelivr.':'La lecture a calé. Essayez un recadrage de la zone écrite.'))
+ },180000)
+ }
+ refresh();
+ cancelRead=()=>partial?(incomplete=true,end(null,partial)):end('Lecture annulée.');
  let page=0;
  function on(e){
  if(e.source!==frame.contentWindow||!e.data)return;
  const {kind,value}=e.data;
  if(kind==='ready')frame.contentWindow.postMessage({file,mimeType},'*');
- if(kind==='progress')msg(value);
- if(kind==='error')end(value);
+ if(kind==='progress'){stage=value;refresh();msg(value)}
+ if(kind==='partial'&&typeof value==='string'&&value.trim()){partial=value;refresh();$('src').value=value;$('stop').textContent='Arrêter et garder le texte'}
+ if(kind==='truncated')incomplete=true;
+ if(kind==='error'){if(partial){incomplete=true;end(null,partial)}else end(value)}
  if(kind==='page'&&value instanceof Blob){if(!page)$('preview').replaceChildren();const a=document.createElement('img');a.alt='Page '+(++page);a.onload=()=>URL.revokeObjectURL(a.src);a.src=URL.createObjectURL(value);$('preview').append(a)}
- if(kind==='done')end(null,value);
+ if(kind==='done'){if(!value?.trim()&&partial)incomplete=true;end(null,value?.trim()||partial)}
  }
  window.addEventListener('message',on);dialog.append(frame)
  })
@@ -128,6 +163,7 @@ function open(){
  $('stop').onclick=()=>cancelRead?.();
  $('read').onclick=()=>run(async()=>{
  if(!binary||!retry())return;
+ incomplete=false;reset();$('stop').textContent='Annuler la lecture';
  msg('Préparation de la lecture…');
  let text=await embedded(binary.file);
  if(!text){
@@ -137,6 +173,7 @@ function open(){
  if(!text?.trim())throw Error('Aucun texte reconnu. Essayez une image plus nette ou la lecture Gemini.');
  $('src').value=text.trim();dirty=true;reset();
  $('src').scrollIntoView({block:'center'});
+ if(incomplete){msg('Transcription partielle. Vérifiez et complétez le texte avant de classer les points.');return}
  if(text.trim().split(/\n+/).length<=150&&text.length<=90000)analyse();
  $('compare').scrollIntoView({block:'center'});
  msg('Vérifiez la transcription avec l’original. Si vous la modifiez, relancez le classement.');
