@@ -16,3 +16,12 @@ for(const height of [1,2,20,300,450,900,1800]){
 assert.ok(src.includes("if(binary&&!$('transcriptionOk').checked)throw Error"));
 assert.ok(!src.includes("if(text.trim().split(/\\n+/).length<=150&&text.length<=90000)analyse();"));
 console.log('OCR note: syntax, band boundaries, verification gate OK');
+
+const pdfLines = new Function(src.slice(src.indexOf(' const pdfLines='),src.indexOf(' const progress='))+';return pdfLines')();
+const item=(str,y,hasEOL=false)=>({str,transform:[1,0,0,10,0,y],height:10,hasEOL});
+assert.equal(pdfLines([item('CSE',100),item('zonage',100),item('REX',80,true)]),'CSE zonage\nREX');
+assert.equal(pdfLines([item('CSE',100)]),'CSE');
+assert.equal(pdfLines([]),'');
+assert.ok(src.includes("if(mode==='text'&&!embeddedPages)"));
+assert.ok(!src.includes('raw.length>=50'));
+console.log('PDF : lecture du texte court, lignes et absence de couche vérifiées');

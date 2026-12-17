@@ -21,7 +21,7 @@ function open(){
  '<header><strong>DEOS TEST　/　Importer une note</strong><button id="closeN">Fermer</button></header>'+
  '<section><h3>1　Source</h3><small>Goodnotes • Choisissez une image ou un PDF, puis cliquez sur Lire et analyser. Word, TXT et Markdown sont aussi acceptés. Maximum 10 Mo.</small>'+
  '<input aria-label="Fichier" type="file" id="fileN" accept=".txt,.md,.docx,.pdf,.jpg,.jpeg,.png,.webp">'+
- '<div id="guideN" hidden style="background:#e2f2ef;padding:12px;border-radius:10px;margin:10px 0"><strong id="labelN"></strong><p><label for="modeN">Mode de lecture</label> <select id="modeN"><option value="bands">Manuscrit — lecture par zones</option><option value="full">Page entière — lecture rapide</option></select></p><p><button class="go" id="readN">Transcrire sans clé</button> <button id="stopN" hidden>Annuler la lecture</button></p><small>Lecture sur cet appareil. Si nécessaire, DEOS télécharge le moteur depuis Hugging Face et jsDelivr (plusieurs centaines de Mo possibles, Wi-Fi conseillé). Le mode manuscrit découpe la page en zones pour lire les petits caractères. Il prend plus de temps et ne garantit pas la reconnaissance. Vérifiez chaque ligne, notamment les noms, dates et chiffres.</small></div><div id="compareN"><div id="previewN"></div><textarea id="srcN" aria-label="Texte source" placeholder="Collez votre note ici. Une idée par ligne facilite le classement."></textarea></div><div id="transcriptionCheckN" hidden style="background:#fff1cf;padding:10px;border-radius:8px;margin:10px 0"><label><input id="transcriptionOkN" type="checkbox"> J’ai relu et corrigé la transcription par rapport à l’original.</label><small>Remplacez tout mot incertain par [illisible] plutôt que de le deviner.</small></div><button id="pasteN">Coller du texte</button>'+
+ '<div id="guideN" hidden style="background:#e2f2ef;padding:12px;border-radius:10px;margin:10px 0"><strong id="labelN"></strong><p><label for="modeN">Mode de lecture</label> <select id="modeN"><option value="text">PDF Goodnotes — texte intégré (recommandé)</option><option value="browser">IA locale du navigateur (si disponible)</option><option value="bands">OCR image — zones (expérimental)</option><option value="full">OCR image — page entière (expérimental)</option></select></p><p><button class="go" id="readN">Transcrire sans clé</button> <button id="stopN" hidden>Annuler la lecture</button></p><small><span id="modeHintN"></span></small></div><div id="compareN"><div id="previewN"></div><textarea id="srcN" aria-label="Texte source" placeholder="Collez votre note ici. Une idée par ligne facilite le classement."></textarea></div><div id="transcriptionCheckN" hidden style="background:#fff1cf;padding:10px;border-radius:8px;margin:10px 0"><label><input id="transcriptionOkN" type="checkbox"> J’ai relu et corrigé la transcription par rapport à l’original.</label><small>Remplacez tout mot incertain par [illisible] plutôt que de le deviner.</small></div><button id="pasteN">Coller du texte</button>'+
  '<button id="localN" class="go">Classer les points du texte</button>'+
  '<details id="optN"><summary>Autre option • Envoyer à Gemini avec une clé API</summary><p>Le bouton ci-dessous transmet à Google le PDF ou l’image sélectionné, ou le texte saisi pour les autres formats. Utiliser uniquement les documents autorisés et une clé API Gemini approuvée. Des frais peuvent s’appliquer. La clé est effacée du champ après utilisation.</p>'+
  '<strong>Clé API Gemini uniquement. Aucun mot de passe.</strong><input type="password" id="keyN" autocomplete="new-password" readonly data-1p-ignore data-lpignore="true" placeholder="Clé API Gemini" aria-label="Clé Gemini"><button id="aiN">Envoyer cette source à Google et analyser</button></details></section>'+
@@ -67,6 +67,21 @@ function open(){
  const send=(kind,value)=>parent.postMessage({kind,value},'*');
  const cdn='https://cdn.jsdelivr.net/npm/';
  let model,proc,lib,completed=[],finishedZones=[];
+ const pdfLines=items=>{
+ let out='',previous=null;
+ for(const item of items){
+ if(typeof item.str!=='string')continue;
+ const y=item.transform?.[5],size=Math.abs(item.height||item.transform?.[3]||10);
+ if(item.str.trim()){
+ if(previous&&!out.endsWith('\n')){
+ const sameLine=Number.isFinite(y)&&Number.isFinite(previous.y)&&Math.abs(y-previous.y)<=Math.max(2,Math.min(size,previous.size)*0.45);
+ out+=sameLine?' ':'\n';
+ }
+ out+=item.str.trim();previous={y,size};
+ }
+ if(item.hasEOL&&out&&!out.endsWith('\n'))out+='\n';
+ }return out.trim();
+ };
  const progress=(value)=>send('progress',value);
  const report=tag=>{let last=-1;return e=>{
  if(e.status==='progress'&&Number.isFinite(e.progress)){
@@ -170,8 +185,11 @@ function open(){
  const c=document.createElement('canvas');c.width=viewport.width;c.height=viewport.height;
  await page.render({canvasContext:c.getContext('2d'),viewport}).promise;
  const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));send('page',blob);
- const raw=(await page.getTextContent()).items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').trim();
- text.push(raw.length>=50?raw:(await read(blob,mode)||raw||'[illisible]'));send('partial',text.join('\n'))
+ const raw=pdfLines((await page.getTextContent()).items);
+ if(mode==='text'){
+ if(raw){text.push(raw);send('embedded',n)}else{text.push('[Page '+n+' : aucun texte intégré — à transcrire]');send('missing',n)}
+ }else{text.push(raw||(await read(blob,mode))||'[Page '+n+' illisible]');if(raw)send('embedded',n)}
+ send('partial',text.join('\n'))
  }
  send('done',text.join('\n'))
  }catch(err){send('error','Lecture locale interrompue. Vérifiez le réseau, la mémoire et l’accès à Hugging Face et jsDelivr. '+String(err.message).slice(0,110))}
@@ -193,17 +211,19 @@ function open(){
  }
  refresh();
  cancelRead=()=>partial?(incomplete=true,end(null,partial)):end('Lecture annulée.');
- let page=0;
+ let page=0,embeddedPages=0,missingPages=0;
  function on(e){
  if(e.source!==frame.contentWindow||!e.data)return;
  const {kind,value}=e.data;
  if(kind==='ready')frame.contentWindow.postMessage({file,mimeType,mode},'*');
  if(kind==='progress'){stage=value;refresh();msg(value)}
  if(kind==='partial'&&typeof value==='string'&&value.trim()){partial=value;refresh();$('src').value=value;$('stop').textContent='Arrêter et garder le texte'}
+ if(kind==='embedded')embeddedPages++;
+ if(kind==='missing'){missingPages++;incomplete=true;}
  if(kind==='truncated')incomplete=true;
  if(kind==='error'){if(partial){incomplete=true;end(null,partial)}else end(value)}
  if(kind==='page'&&value instanceof Blob){if(!page)$('preview').replaceChildren();const a=document.createElement('img');a.alt='Page '+(++page);a.onload=()=>URL.revokeObjectURL(a.src);a.src=URL.createObjectURL(value);$('preview').append(a)}
- if(kind==='done'){if(!value?.trim()&&partial)incomplete=true;end(null,value?.trim()||partial)}
+ if(kind==='done'){if(mode==='text'&&!embeddedPages){$('src').value='';end('Aucun texte intégré. Dans Goodnotes, exportez en PDF aplati avec reconnaissance de l’écriture manuscrite activée, ou choisissez une autre méthode.');return}if(!value?.trim()&&partial)incomplete=true;end(null,value?.trim()||partial)}
  }
  window.addEventListener('message',on);dialog.append(frame)
  })
@@ -213,21 +233,33 @@ function open(){
  if(!binary||!retry())return;
  incomplete=false;reset();$('transcriptionOk').checked=false;$('stop').textContent='Annuler la lecture';
  msg('Préparation de la lecture…');
- let text=await embedded(binary.file);
+ const mode=$('mode').value;
+ if(mode==='text'&&binary.mimeType!=='application/pdf')throw Error('Ce mode nécessite un PDF Goodnotes avec texte intégré.');
+ let text=mode==='browser'?await embedded(binary.file):'';
+ if(mode==='browser'&&!text)throw Error('IA locale du navigateur non disponible ou lecture impossible. Importez un PDF Goodnotes avec reconnaissance intégrée, ou sélectionnez volontairement une autre méthode.');
  if(!text){
  $('stop').hidden=false;$('stop').disabled=false;
  try{text=await engine()}finally{$('stop').hidden=true}
  }
- if(!text?.trim())throw Error('Aucun texte reconnu. Essayez une image plus nette ou la lecture Gemini.');
+ if(!text?.trim())throw Error('Aucun texte reconnu. Exportez le PDF Goodnotes avec reconnaissance manuscrite ou utilisez une autre méthode autorisée.');
  $('src').value=text.trim();dirty=true;reset();
  $('src').scrollIntoView({block:'center'});
- if(incomplete){msg('Transcription partielle. Vérifiez et complétez le texte avant de classer les points.');return}
+ if(incomplete){msg('Transcription partielle. Vérifiez et complétez les pages et passages manquants avant de classer.');return}
  // OCR is not classification. Wait for the user to verify the source.
  $('compare').scrollIntoView({block:'center'});
- msg('Transcription brute. Relisez-la avec l’original, puis confirmez et classez les points.');
+ msg(mode==='text'?'Texte intégré au PDF extrait, sans OCR DEOS. Relisez et confirmez avant de classer.':'Transcription brute. Relisez-la avec l’original, puis confirmez et classez les points.');
  });
 
+ function syncMode(){
+ const pdf=binary?.mimeType==='application/pdf';
+ for(const option of $('mode').options){option.disabled=option.value==='text'&&!pdf||option.value==='browser'&&pdf}
+ const mode=$('mode').value;
+ $('modeHint').textContent=mode==='text'?'Dans Goodnotes (iPad) : réglez la langue sur français, exportez en PDF aplati et activez la reconnaissance manuscrite. DEOS lit le texte incorporé, sans envoyer la note.':mode==='browser'?'Utilise uniquement une IA visuelle locale compatible si disponible. Si elle est absente, aucun OCR de secours ne sera lancé automatiquement. Pour Goodnotes, préférez le PDF avec texte intégré.':'Florence-2 a donné des erreurs majeures sur le manuscrit français lors des essais. Cette lecture est expérimentale et peut télécharger plusieurs centaines de Mo. Ne validez pas un texte incohérent.';
+ $('read').textContent=mode==='text'?'Extraire le texte du PDF':mode==='browser'?'Transcrire avec IA locale':'Lancer l’OCR expérimental';
+ }
+ $('mode').onchange=syncMode;
  function syncSource(){
+ syncMode();
  const hasText=!!$('src').value.trim();
  $('transcriptionCheck').hidden=!binary||!hasText;
  $('local').disabled=!hasText||busy||!!binary&&!$('transcriptionOk').checked;
@@ -270,9 +302,9 @@ function open(){
  const dom=new DOMParser().parseFromString(xml,'application/xml');
  $('src').value=[...dom.getElementsByTagNameNS('*','p')].map(p=>p.textContent).join('\n');
  }else if(['pdf','png','jpg','jpeg','webp'].includes(ext)){
- binary={file:f,mimeType:ext==='pdf'?'application/pdf':'image/'+(ext==='jpg'?'jpeg':ext)};$('opt').open=false
+ binary={file:f,mimeType:ext==='pdf'?'application/pdf':'image/'+(ext==='jpg'?'jpeg':ext)};syncMode();$('mode').value=ext==='pdf'?'text':'browser';syncMode();$('opt').open=false
  }else throw Error('Format non reconnu. Exportez en PDF, image, DOCX ou texte.');
- source=f.name;preview();$('title').value=f.name.replace(/\.[^.]+$/,'');msg(binary?'Fichier prêt. Cliquez sur Transcrire sans clé.':'Texte chargé. Vérifiez la source avant analyse.');
+ source=f.name;preview();$('title').value=f.name.replace(/\.[^.]+$/,'');msg(binary?'Fichier prêt. Choisissez la méthode de lecture.':'Texte chargé. Vérifiez la source avant analyse.');
  });
  function field(tag,label,value=''){
  const e=document.createElement(tag);e.setAttribute('aria-label',label);if(tag==='input')e.placeholder=label;e.value=value;return e
