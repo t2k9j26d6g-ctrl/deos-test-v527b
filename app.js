@@ -2486,10 +2486,10 @@ function setView(view) {
   if(window.DeosTest)document.getElementById("app").inert=!window.DeosTest.ready() && view!=="codirJarvis";
   if (view !== "graph" && !graphNavigationLock) graphReturnContext = null;
   document.querySelectorAll(".nav").forEach(btn => btn.classList.toggle("active", btn.dataset.view === view));
-  const titles = { codirJarvis: "CODIR & Jarvis", directionCommitments: "Engagements Direction", mailPilot: "Messagerie / Pilotage", cockpit: "Cockpit décisionnel", graph: "Vue graphique", folders: "Dossiers", performance: "Performance", priorities: "Actions · Mes priorités", actionPlans: "Plans d'action", actions: "Actions", managers: "Managers V5", projects: "Projets V5", decisions: "Décisions V5", journal: "Journal", documents: "Documents", links: "Liens utiles", activity: "Agenda / Réunions", settings: "Paramètres" };
+  const titles = { directionCommitments: "Engagements Direction", mailPilot: "Messagerie / Pilotage", cockpit: "Cockpit décisionnel", graph: "Vue graphique", folders: "Dossiers", performance: "Performance", priorities: "Actions · Mes priorités", actionPlans: "Plans d'action", actions: "Actions", managers: "Managers V5", projects: "Projets V5", decisions: "Décisions V5", journal: "Journal", documents: "Documents", links: "Liens utiles", activity: "Agenda / Réunions", settings: "Paramètres" };
   window.DeosNavigation?.sync(view);
   document.getElementById("viewTitle").textContent = titles[view] || identity.appName;
-  const views = { codirJarvis: () => window.DeosJarvis?.render(), directionCommitments: renderDirectionCommitments, mailPilot: renderMailPilot, cockpit: renderCockpit, graph: renderGraph, folders: renderFolders, performance: renderPerformance, priorities: renderPriorities, actionPlans: renderActionPlans, actions: renderActions, managers: renderManagers, projects: renderProjects, decisions: renderDecisions, journal: renderJournal, documents: renderDocuments, links: renderLinks, activity: renderActivity, settings: renderSettings };
+  const views = { directionCommitments: renderDirectionCommitments, mailPilot: renderMailPilot, cockpit: renderCockpit, graph: renderGraph, folders: renderFolders, performance: renderPerformance, priorities: renderPriorities, actionPlans: renderActionPlans, actions: renderActions, managers: renderManagers, projects: renderProjects, decisions: renderDecisions, journal: renderJournal, documents: renderDocuments, links: renderLinks, activity: renderActivity, settings: renderSettings };
   if (views[view]) views[view]();
 }
 
@@ -5301,7 +5301,6 @@ function renderCockpit() {
       </div>
     </div>
 
-    ${window.DeosMed ? `<details class="card"><summary><strong>COMDIR Méditerranée</strong></summary><div id="medReminder">${window.DeosMed.html()}</div></details>` : ""}
 
     <div class="card cockpit-notes cockpit-notes-top">
       <div class="row"><h2>Notes à traiter (${pendingNotesAll.length})</h2><button class="secondary" type="button" onclick="journalNoteFilter='todo';setView('journal')">Voir toutes les notes</button></div>
